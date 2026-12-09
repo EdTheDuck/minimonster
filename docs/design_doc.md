@@ -17,7 +17,7 @@ In the background the app records how many tokens the user's AI tools consume. S
 - The monster walks along the taskbar on whichever monitor it is on, drawn at the right size for that monitor's DPI.
 - Idle behaviors include stand, sit, look around, yawn and sleep. The monster also falls asleep when the user has been away from the keyboard.
 - Drag and drop with gravity. A dropped monster lands on the taskbar or on a window's title bar, walks along it and falls off the end.
-- A `lvl: X` label above the monster's head, rising from 1 to 100 as tokens are spent (section 7.1).
+- A `lvl: X` label above the monster's head, rising from 1 to 100 as tokens are spent, with 3 seconds of fireworks at each level-up (section 7.1).
 - A tray icon shows token stats and holds every control. The pet has no taskbar button and no Alt+Tab entry.
 - A token ledger in SQLite, fed by log parsers for Claude Code, Codex CLI and Gemini CLI, plus an opt-in localhost proxy for Ollama and LM Studio.
 - A single portable exe, with an optional start-with-Windows toggle.
@@ -299,6 +299,13 @@ Time to reach, counting days with AI use:
 | 100 | 9.75B | 4,876 days | 382 days | 205 days |
 
 Drawing: the label is a 5x7 pixel font with only the glyphs it needs (`l`, `v`, `:`, digits). It is white with a 1 px purple outline so it reads on light and dark backgrounds. It is rendered at art resolution, centered above the frame and scaled with it. It is never mirrored when the monster walks left. The pet window grows 9 art pixels taller to hold it, and the feet stay on its bottom row. The level updates whenever the watcher sends new stats, at most every poll.
+
+Level-up fireworks: when the level rises, seven pixel-art bursts pop at random spots in the upper two thirds of the monitor the monster is on. They start staggered so the show lasts exactly 3 seconds. Details:
+
+- **Each burst.** A white star flash, then an outer ring of 40 sparks and a slower, paler inner ring of 14. Sparks have short trails, slow with drag, droop with gravity, and twinkle out as they fade. The motion is a closed-form function of age in `fireworks.rs`, so it needs no state and is easy to test.
+- **Windows.** Each burst is its own 128x128-art-pixel click-through layered window (`WS_EX_TRANSPARENT`), created when it pops and destroyed when it fades. A full-screen overlay would mean pushing about 33 MB per frame on a 4K monitor; each burst window is 256 KB.
+- **When it fires.** The first stats after launch only set the level, so starting the app never celebrates. A hidden pet or a fullscreen app means no show, and hiding the pet mid-show ends it.
+- **Checked live** by adding XP through the database: 7 bursts, up to 4 at once, visible for 3 seconds, all inside the monster's monitor.
 
 ## 8. Art
 

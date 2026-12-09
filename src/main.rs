@@ -2,6 +2,7 @@
 
 mod config;
 mod db;
+mod fireworks;
 mod parsers;
 mod pet;
 mod proxy;
@@ -17,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tray::{Action, Tray};
-use win32::{Event, PetWindow};
+use win32::{Event, LayeredWindow};
 
 fn data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -31,8 +32,20 @@ pub fn log(msg: &str) {
     }
 }
 
+/// A level-up show in progress: one click-through window per burst while it's alive.
+struct Fireworks {
+    started: Instant,
+    show: fireworks::Show,
+    scale: u32,
+    windows: Vec<Option<LayeredWindow>>,
+    buf: Vec<u32>,
+}
+
 struct App {
-    win: PetWindow,
+    win: LayeredWindow,
+    /// Level last shown; None until the first stats arrive, so startup never celebrates.
+    level: Option<u32>,
+    fireworks: Option<Fireworks>,
     tray: Tray,
     sheet: Sheet,
     pet: Pet,
@@ -116,6 +129,11 @@ impl App {
             if r.progress.is_none() && !r.failed {
                 self.stats = r.stats;
                 self.tray.set_local(&self.stats, self.proxy.is_some(), self.proxy_error.as_deref());
+                let level = pet::level_for_xp(self.stats.pet_xp);
+                if self.level.is_some_and(|old| level > old) {
+                    self.start_fireworks();
+                }
+                self.level = Some(level);
             }
         }
 
@@ -127,10 +145,11 @@ impl App {
 
         let visible = !self.user_hidden && !self.fullscreen;
         let active = visible && !self.paused;
-        self.win.set_timer_ms(if active { 33 } else { 250 });
+        self.win.set_timer_ms(if active || self.fireworks.is_some() { 33 } else { 250 });
         if !visible {
             self.win.set_visible(false);
             self.last_drawn = None;
+            self.fireworks = None;
             return;
         }
 
@@ -160,6 +179,53 @@ impl App {
         }
         self.draw(false);
         self.win.set_visible(true);
+        self.update_fireworks();
+    }
+
+    /// Three seconds of fireworks on the monitor the pet is on.
+    fn start_fireworks(&mut self) {
+        if self.user_hidden || self.fullscreen {
+            return;
+        }
+        let m = win32::monitor_at(self.pet.x as i32, self.pet.y as i32 - 1);
+        let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+        let show = fireworks::Show::new(m.work, scale_for(self.scale, m.dpi), seed);
+        let windows = show.bursts.iter().map(|_| None).collect();
+        self.fireworks = Some(Fireworks { started: Instant::now(), show, scale: scale_for(self.scale, m.dpi), windows, buf: Vec::new() });
+    }
+
+    fn update_fireworks(&mut self) {
+        let Some(fw) = &mut self.fireworks else { return };
+        let t = fw.started.elapsed().as_secs_f32();
+        if t >= fireworks::DURATION {
+            self.fireworks = None;
+            return;
+        }
+        let side = (fireworks::CANVAS * fw.scale) as i32;
+        for (burst, window) in fw.show.bursts.iter().zip(&mut fw.windows) {
+            let age = t - burst.start;
+            if !(0.0..fireworks::LIFE).contains(&age) {
+                *window = None; // not popped yet, or done: no window
+                continue;
+            }
+            burst.draw(age, fw.scale, &mut fw.buf);
+            let fresh = window.is_none();
+            if fresh {
+                match LayeredWindow::new(side, side, true) {
+                    Ok(w) => *window = Some(w),
+                    Err(e) => {
+                        log(&format!("firework window: {e}"));
+                        continue;
+                    }
+                }
+            }
+            let Some(w) = window else { continue };
+            w.present(&fw.buf, burst.x - side / 2, burst.y - side / 2);
+            if fresh {
+                w.set_visible(true);
+                self.win.keep_topmost(); // the pet stays in front of the sparks
+            }
+        }
     }
 
     /// Starts or stops the proxy to match `proxy_wanted`.
@@ -227,8 +293,11 @@ fn main() {
         Ok(t) => t,
         Err(e) => return log(&format!("tray icon failed: {e}")),
     };
-    let win = match PetWindow::new(64, 64) {
-        Ok(w) => w,
+    let win = match LayeredWindow::new(64, 64, false) {
+        Ok(w) => {
+            w.set_timer_ms(33);
+            w
+        }
         Err(e) => return log(&format!("pet window failed: {e}")),
     };
 
@@ -243,6 +312,8 @@ fn main() {
         tray,
         sheet,
         pet,
+        level: None,
+        fireworks: None,
         scale: cfg.scale.max(1),
         walk_on_windows: cfg.walk_on_windows,
         platforms: (Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or_else(Instant::now), Vec::new()),

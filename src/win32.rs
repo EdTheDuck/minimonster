@@ -93,7 +93,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
 
-pub struct PetWindow {
+/// Topmost per-pixel-alpha window that never takes focus: the pet, and each firework burst.
+pub struct LayeredWindow {
     hwnd: HWND,
     dc: HDC,
     bitmap: HBITMAP,
@@ -102,8 +103,9 @@ pub struct PetWindow {
     pub h: i32,
 }
 
-impl PetWindow {
-    pub fn new(w: i32, h: i32) -> windows::core::Result<PetWindow> {
+impl LayeredWindow {
+    /// `click_through` lets every click pass, even on opaque pixels.
+    pub fn new(w: i32, h: i32, click_through: bool) -> windows::core::Result<LayeredWindow> {
         unsafe {
             let instance: HINSTANCE = GetModuleHandleW(None)?.into();
             let class = w!("MiniMonsterPet");
@@ -117,7 +119,7 @@ impl PetWindow {
             };
             RegisterClassExW(&wc);
             let hwnd = CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | if click_through { WS_EX_TRANSPARENT } else { WINDOW_EX_STYLE(0) },
                 class,
                 w!("MiniMonster"),
                 WS_POPUP,
@@ -130,9 +132,8 @@ impl PetWindow {
                 Some(instance),
                 None,
             )?;
-            let mut win = PetWindow { hwnd, dc: CreateCompatibleDC(None), bitmap: HBITMAP::default(), bits: std::ptr::null_mut(), w: 0, h: 0 };
+            let mut win = LayeredWindow { hwnd, dc: CreateCompatibleDC(None), bitmap: HBITMAP::default(), bits: std::ptr::null_mut(), w: 0, h: 0 };
             win.resize(w, h)?;
-            SetTimer(Some(hwnd), 1, 33, None);
             Ok(win)
         }
     }
@@ -228,7 +229,7 @@ impl PetWindow {
     }
 }
 
-impl Drop for PetWindow {
+impl Drop for LayeredWindow {
     fn drop(&mut self) {
         unsafe {
             let _ = DestroyWindow(self.hwnd);
