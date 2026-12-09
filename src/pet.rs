@@ -11,6 +11,18 @@ const GRAVITY: f32 = 1400.0; // art px per second^2
 const MAX_FALL: f32 = 900.0; // art px per second
 const SLEEPY_AFTER_SECS: u32 = 5 * 60;
 
+pub const MAX_LEVEL: u32 = 100;
+
+/// XP needed to reach `level` from level 1: 100k x (level - 1)^2.5. Tuned on real use:
+/// level 2 after a handful of Claude Code turns, level 100 after about a year of heavy use.
+pub fn xp_for_level(level: u32) -> i64 {
+    (100_000.0 * f64::from(level.saturating_sub(1)).powf(2.5)).round() as i64
+}
+
+pub fn level_for_xp(xp: i64) -> u32 {
+    (2..=MAX_LEVEL).take_while(|&l| xp >= xp_for_level(l)).last().unwrap_or(1)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
     pub left: i32,
@@ -366,6 +378,17 @@ mod tests {
         for _ in 0..(secs * 30.0) as usize {
             pet.update(w, 1.0 / 30.0, s);
         }
+    }
+
+    #[test]
+    fn levels_start_at_one_and_cap_at_max() {
+        assert_eq!(level_for_xp(0), 1);
+        assert_eq!(level_for_xp(99_999), 1);
+        assert_eq!(level_for_xp(100_000), 2);
+        assert_eq!(level_for_xp(xp_for_level(10) - 1), 9);
+        assert_eq!(level_for_xp(xp_for_level(10)), 10);
+        assert_eq!(level_for_xp(i64::MAX), MAX_LEVEL);
+        assert!((2..=MAX_LEVEL).all(|l| xp_for_level(l) > xp_for_level(l - 1)));
     }
 
     #[test]

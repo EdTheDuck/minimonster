@@ -115,6 +115,8 @@ pub struct Stats {
     pub today_by_source: Vec<(String, i64)>,
     /// (model, total) over the last 7 days, largest first, at most 5.
     pub top_models: Vec<(String, i64)>,
+    /// XP since the pet was born: cache reads count a tenth, as providers bill them.
+    pub pet_xp: i64,
 }
 
 /// "Today" starts at local midnight; "week" is today plus the 6 days before.
@@ -152,6 +154,12 @@ pub fn stats(c: &Connection) -> Result<Stats> {
             "SELECT model, sum(input + output + cache_read + cache_write) AS t FROM usage_event
              WHERE ts >= ?1 GROUP BY model ORDER BY t DESC LIMIT 5",
             &week,
+        )?,
+        pet_xp: c.query_row(
+            "SELECT coalesce(sum(input + output + cache_write) + sum(cache_read) / 10, 0) FROM usage_event
+             WHERE ts >= (SELECT born_at FROM pet ORDER BY id LIMIT 1)",
+            [],
+            |r| r.get(0),
         )?,
     })
 }
@@ -196,6 +204,8 @@ mod tests {
         assert_eq!(s.all.total(), 270 + 111);
         assert_eq!(s.today_by_source, vec![("claude_code".to_string(), 160), ("ollama".to_string(), 110)]);
         assert_eq!(s.top_models, vec![("m1".to_string(), 270)]);
+        // born at init: both "now" rows count, cache reads at a tenth; the 2020 row doesn't
+        assert_eq!(s.pet_xp, (10 + 50) + 10 + (100 + 100) / 10);
     }
 
     #[test]

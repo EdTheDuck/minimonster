@@ -93,19 +93,86 @@ impl Sheet {
         self.frames[frame].duration_ms
     }
 
-    /// Nearest-neighbor scale, optional horizontal mirror, into `out` (resized to fit).
-    pub fn render(&self, frame: usize, scale: u32, flip: bool, out: &mut Vec<u32>) {
-        let (sw, sh) = (self.w * scale, self.h * scale);
+    /// Frame with `text` centered above it, nearest-neighbor scaled into `out`.
+    /// Only the frame is mirrored, never the text. Returns the size in screen pixels;
+    /// the frame's bottom row stays the bottom row.
+    pub fn render(&self, frame: usize, scale: u32, flip: bool, text: &str, out: &mut Vec<u32>) -> (u32, u32) {
+        let (lw, label) = label(text);
+        let (w, h) = (self.w.max(lw), self.h + LABEL_H);
+        let (lx, fx) = ((w - lw) / 2, (w - self.w) / 2);
+        let (sw, sh) = (w * scale, h * scale);
+        out.clear();
         out.resize((sw * sh) as usize, 0);
         let src = &self.frames[frame].pixels;
         for y in 0..sh {
-            let row = &src[((y / scale) * self.w) as usize..][..self.w as usize];
+            let ay = y / scale;
             for x in 0..sw {
-                let sx = if flip { self.w - 1 - x / scale } else { x / scale };
-                out[(y * sw + x) as usize] = row[sx as usize];
+                let ax = x / scale;
+                out[(y * sw + x) as usize] = if ay < LABEL_H {
+                    if (lx..lx + lw).contains(&ax) { label[(ay * lw + ax - lx) as usize] } else { 0 }
+                } else if (fx..fx + self.w).contains(&ax) {
+                    let sx = if flip { self.w - 1 - (ax - fx) } else { ax - fx };
+                    src[((ay - LABEL_H) * self.w + sx) as usize]
+                } else {
+                    0
+                };
             }
         }
+        (sw, sh)
     }
+}
+
+/// Art rows above the sprite for the label: 7 px glyphs plus a 1 px outline each side.
+pub const LABEL_H: u32 = 9;
+const LABEL_INK: u32 = 0xFFFF_FFFF;
+const LABEL_EDGE: u32 = 0xFF48_2F66; // the sprite's outline purple
+
+/// 5x7 pixel font, only the characters the label uses. Glyphs are trimmed to their ink.
+const FONT: &[(char, [&str; 7])] = &[
+    ('l', [".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."]),
+    ('v', [".....", ".....", "#...#", "#...#", "#...#", ".#.#.", "..#.."]),
+    (':', [".....", ".....", "..#..", ".....", ".....", "..#..", "....."]),
+    ('0', [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."]),
+    ('1', ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."]),
+    ('2', [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"]),
+    ('3', ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."]),
+    ('4', ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."]),
+    ('5', ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."]),
+    ('6', ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."]),
+    ('7', ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."]),
+    ('8', [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."]),
+    ('9', [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."]),
+];
+
+/// White pixel text with a purple outline, readable on light and dark backgrounds.
+/// Returns (width, premultiplied pixels) at art resolution, LABEL_H rows tall.
+fn label(text: &str) -> (u32, Vec<u32>) {
+    let mut cols: Vec<[bool; 7]> = Vec::new();
+    for ch in text.chars() {
+        if ch == ' ' {
+            cols.extend([[false; 7]; 3]);
+            continue;
+        }
+        let Some((_, rows)) = FONT.iter().find(|g| g.0 == ch) else { continue };
+        let ink = |x: usize, y: usize| rows[y].as_bytes()[x] == b'#';
+        let used: Vec<usize> = (0..5).filter(|&x| (0..7).any(|y| ink(x, y))).collect();
+        if !cols.is_empty() {
+            cols.push([false; 7]);
+        }
+        for x in used[0]..=used[used.len() - 1] {
+            cols.push(std::array::from_fn(|y| ink(x, y)));
+        }
+    }
+    let w = cols.len() as u32 + 2;
+    let ink = |x: i32, y: i32| (1..=cols.len() as i32).contains(&x) && (1..=7).contains(&y) && cols[x as usize - 1][y as usize - 1];
+    let mut px = vec![0; (w * LABEL_H) as usize];
+    for y in 0..LABEL_H as i32 {
+        for x in 0..w as i32 {
+            let edge = (-1..=1).any(|dy| (-1..=1).any(|dx| ink(x + dx, y + dy)));
+            px[(y * w as i32 + x) as usize] = if ink(x, y) { LABEL_INK } else if edge { LABEL_EDGE } else { 0 };
+        }
+    }
+    (w, px)
 }
 
 fn decode_rgba(bytes: &[u8]) -> Result<(u32, Vec<u8>), String> {
@@ -133,9 +200,21 @@ mod tests {
             assert!(s.tags.contains_key(*t), "missing tag {t}");
         }
         let mut out = Vec::new();
-        s.render(0, 2, true, &mut out);
-        assert_eq!(out.len(), 128 * 128);
+        let (w, h) = s.render(0, 2, true, "lvl: 100", &mut out);
+        assert_eq!((w, h), (128, 2 * (64 + LABEL_H)));
+        assert_eq!(out.len(), (w * h) as usize);
         // feet convention: some opaque pixel on the bottom row of the walk frame
-        assert!(out[127 * 128..].iter().any(|p| p >> 24 == 255));
+        assert!(out[((h - 1) * w) as usize..].iter().any(|p| p >> 24 == 255));
+        // the label is drawn, in white, inside its rows
+        assert!(out[..(2 * LABEL_H * w) as usize].contains(&LABEL_INK));
+    }
+
+    #[test]
+    fn label_text_is_compact_and_outlined() {
+        let (w, px) = label("lvl: 7");
+        // ink l(3) v(5) l(3) :(1) 7(5), four 1 px gaps, space(3), 1 px outline each side
+        assert_eq!(w, (3 + 5 + 3 + 1 + 5) + 4 + 3 + 2);
+        assert_eq!(px.len(), (w * LABEL_H) as usize);
+        assert!(px[..w as usize].iter().all(|&p| p == 0 || p == LABEL_EDGE), "top row is outline only");
     }
 }

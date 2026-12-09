@@ -49,7 +49,7 @@ struct App {
     proxy_routes: Vec<proxy::Route>,
     proxied: Sender<parsers::UsageEvent>,
     buf: Vec<u32>,
-    last_drawn: Option<(usize, i32, i32, u32, bool)>,
+    last_drawn: Option<(usize, i32, i32, u32, bool, u32)>,
     last_tick: Instant,
     since_topmost: f32,
     since_fullscreen_check: f32,
@@ -185,19 +185,20 @@ impl App {
     fn draw(&mut self, force: bool) {
         let m = win32::monitor_at(self.pet.x as i32, self.pet.y as i32 - 1);
         let scale = scale_for(self.scale, m.dpi);
-        let (w, h) = ((self.sheet.w * scale) as i32, (self.sheet.h * scale) as i32);
-        let (x, y) = (self.pet.x as i32 - w / 2, self.pet.y as i32 - h);
         let flip = !self.pet.facing_right;
-        let key = (self.pet.frame(), x, y, scale, flip);
+        let level = pet::level_for_xp(self.stats.pet_xp);
+        let key = (self.pet.frame(), self.pet.x as i32, self.pet.y as i32, scale, flip, level);
         if !force && self.last_drawn == Some(key) {
             return;
         }
         self.last_drawn = Some(key);
+        let (w, h) = self.sheet.render(self.pet.frame(), scale, flip, &format!("lvl: {level}"), &mut self.buf);
+        let (w, h) = (w as i32, h as i32);
         if let Err(e) = self.win.resize(w, h) {
             return log(&format!("resize failed: {e}"));
         }
-        self.sheet.render(self.pet.frame(), scale, flip, &mut self.buf);
-        self.win.present(&self.buf, x, y);
+        // The label sits above the head: the window grows upward, feet stay put.
+        self.win.present(&self.buf, self.pet.x as i32 - w / 2, self.pet.y as i32 - h);
     }
 }
 

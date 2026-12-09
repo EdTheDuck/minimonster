@@ -17,13 +17,14 @@ In the background the app records how many tokens the user's AI tools consume. S
 - The monster walks along the taskbar on whichever monitor it is on, drawn at the right size for that monitor's DPI.
 - Idle behaviors include stand, sit, look around, yawn and sleep. The monster also falls asleep when the user has been away from the keyboard.
 - Drag and drop with gravity. A dropped monster lands on the taskbar or on a window's title bar, walks along it and falls off the end.
+- A `lvl: X` label above the monster's head, rising from 1 to 100 as tokens are spent (section 7.1).
 - A tray icon shows token stats and holds every control. The pet has no taskbar button and no Alt+Tab entry.
 - A token ledger in SQLite, fed by log parsers for Claude Code, Codex CLI and Gemini CLI, plus an opt-in localhost proxy for Ollama and LM Studio.
 - A single portable exe, with an optional start-with-Windows toggle.
 
 ### Not in the MVP
 
-- Gameplay driven by tokens: needs, evolution, unlockables, reactions. The data model leaves room for them.
+- Gameplay driven by tokens beyond the level: needs, evolution, unlockables, reactions. The data model leaves room for them.
 - The monster jumping up onto windows by itself, or climbing walls and window sides.
 - The monster walking from one monitor to the next on its own.
 - macOS and Linux.
@@ -39,7 +40,7 @@ In the background the app records how many tokens the user's AI tools consume. S
 | Token capture | Read each tool's local log files, one parser per tool |
 | Tools in MVP | Claude Code, Codex CLI, Gemini CLI, Ollama, LM Studio |
 | Local models | Opt-in localhost proxy, off by default |
-| What tokens do in MVP | Recorded and shown as stats, nothing more |
+| What tokens do in MVP | Recorded, shown as stats, and turned into the pet's level (added after M7) |
 | Behaviors | Walk, idle set, drag and drop, landing on windows |
 | Window walking | Land and fall only. The monster never jumps up on its own |
 | Multiple monitors | The monster stays on the monitor it was dropped on |
@@ -256,6 +257,48 @@ Drag and drop:
 1. On `WM_LBUTTONDOWN` (only opaque pixels receive it), call `SetCapture`, store the grab offset and enter Dragged.
 2. On `WM_MOUSEMOVE` while captured, move the window so the grab point follows the cursor, clamped to the virtual screen.
 3. On `WM_LBUTTONUP` or `WM_CAPTURECHANGED`, release capture and enter Fall with zero velocity. Throwing with horizontal momentum comes after the MVP.
+
+### 7.1 Level
+
+A `lvl: X` label floats above the monster's head. The level starts at 1 and rises as tokens are spent, up to 100.
+
+XP counts tokens spent since the pet was born (`pet.born_at`), so a long log history doesn't hand a new pet dozens of levels. Cache reads count a tenth:
+
+**XP = input + output + cache writes + cache reads / 10**
+
+The weighting matters. On the dev machine, 97.5% of all tokens were cache reads, Claude Code re-reading its context on every turn. Counted in full, they would decide nearly every level and dwarf any tool without a cache. Providers bill cache reads at about a tenth of fresh input, so XP follows what the tokens cost. The ledger keeps raw counts, so the weighting can change later without migrating data.
+
+The XP total needed to reach level L is **100,000 x (L - 1)^2.5** (`pet::xp_for_level`). The curve was tuned on the dev machine's history: 60 active days since July, 2.8B XP in all, 25M XP on a median day and 47M on an average one. Early levels come in minutes and hours, so the label moves while the user watches. Level 100 takes about a year of heavy daily use, and light users keep climbing for years.
+
+XP total needed for each level:
+
+| Levels | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 to 10 | 0 | 100k | 566k | 1.56M | 3.20M | 5.59M | 8.82M | 13.0M | 18.1M | 24.3M |
+| 11 to 20 | 31.6M | 40.1M | 49.9M | 60.9M | 73.3M | 87.1M | 102.4M | 119.2M | 137.5M | 157.4M |
+| 21 to 30 | 178.9M | 202.1M | 227.0M | 253.7M | 282.2M | 312.5M | 344.7M | 378.8M | 414.9M | 452.9M |
+| 31 to 40 | 493.0M | 535.1M | 579.3M | 625.6M | 674.1M | 724.7M | 777.6M | 832.7M | 890.1M | 949.9M |
+| 41 to 50 | 1.01B | 1.08B | 1.14B | 1.21B | 1.28B | 1.36B | 1.44B | 1.51B | 1.60B | 1.68B |
+| 51 to 60 | 1.77B | 1.86B | 1.95B | 2.04B | 2.14B | 2.24B | 2.35B | 2.45B | 2.56B | 2.67B |
+| 61 to 70 | 2.79B | 2.91B | 3.03B | 3.15B | 3.28B | 3.41B | 3.54B | 3.67B | 3.81B | 3.95B |
+| 71 to 80 | 4.10B | 4.25B | 4.40B | 4.55B | 4.71B | 4.87B | 5.04B | 5.20B | 5.37B | 5.55B |
+| 81 to 90 | 5.72B | 5.90B | 6.09B | 6.28B | 6.47B | 6.66B | 6.86B | 7.06B | 7.26B | 7.47B |
+| 91 to 100 | 7.68B | 7.90B | 8.12B | 8.34B | 8.57B | 8.80B | 9.03B | 9.27B | 9.51B | 9.75B |
+
+Time to reach, counting days with AI use:
+
+| Level | XP total | Light use, 2M XP a day | Dev machine median day, 25M | Dev machine mean day, 47M |
+|---|---|---|---|---|
+| 2 | 100k | 1 h | 6 min | 3 min |
+| 5 | 3.20M | 2 days | 3 h | 2 h |
+| 10 | 24.3M | 12 days | 23 h | 12 h |
+| 20 | 157.4M | 79 days | 6 days | 3 days |
+| 30 | 452.9M | 226 days | 18 days | 10 days |
+| 50 | 1.68B | 840 days | 66 days | 35 days |
+| 75 | 4.71B | 2,355 days | 185 days | 99 days |
+| 100 | 9.75B | 4,876 days | 382 days | 205 days |
+
+Drawing: the label is a 5x7 pixel font with only the glyphs it needs (`l`, `v`, `:`, digits). It is white with a 1 px purple outline so it reads on light and dark backgrounds. It is rendered at art resolution, centered above the frame and scaled with it. It is never mirrored when the monster walks left. The pet window grows 9 art pixels taller to hold it, and the feet stay on its bottom row. The level updates whenever the watcher sends new stats, at most every poll.
 
 ## 8. Art
 
@@ -474,7 +517,7 @@ lmstudio = { listen = 1235, upstream = 1234 }
 The MVP doesn't build any of this. It only avoids blocking it.
 
 - Needs and stats. Hunger, energy and mood get stored with a last-updated time, in a new `pet_stat(pet_id, key, value, updated_at)` table. Tokens spent since the last update feed hunger. Decay is computed on read from elapsed time, so nothing has to tick in the background.
-- Growth and evolution. Stages unlock at lifetime-token milestones counted from `pet.born_at`. Each stage gets its own sprite sheet.
+- Growth and evolution. Stages unlock at level milestones (section 7.1). Each stage gets its own sprite sheet.
 - Unlockables. Accessories are separate overlay sheets. The base sheet gains per-frame anchor points from Aseprite slices (head, hand), so a hat follows the head. Unlocks go in a new table.
 - Multiple pets. More rows in `pet`, each pet with its own layered window. A pet can be tied to one source, such as a Codex monster and a Claude monster, by filtering the ledger on `source`.
 - Token reactions. The watcher already sends an update every poll, so a reaction only needs the change since the last one.

@@ -30,6 +30,8 @@ The build needs Rust (stable) and the Windows SDK, which comes with the Visual S
   - Walk on windows, Local model proxy, Start with Windows
   - Open data folder, Quit
 
+The number above its head is its level. It starts at 1 and climbs to 100 as you spend tokens. Cache reads count a tenth, since they're cheap re-reads of the same context. Level 10 takes about a day of heavy Claude Code use, and level 100 about a year; the full curve is in the [design doc](docs/design_doc.md#71-level).
+
 The monster falls asleep after 5 minutes without keyboard or mouse input and wakes up when you come back. It hides while a fullscreen game, video or presentation runs.
 
 ## Token tracking
