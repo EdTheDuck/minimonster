@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 const DEFAULT_TOML: &str = r#"# MiniMonster settings. Delete this file to get the defaults back.
 
-# Art pixels per screen pixel at 100% display scaling.
-scale = 2
+# Screen pixels per art pixel at 100% display scaling. The pet is 64 art pixels tall.
+scale = 1
 
 # Let the pet land on window title bars and walk along them.
 walk_on_windows = true
@@ -74,7 +74,7 @@ pub struct Paths {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            scale: 2,
+            scale: 1,
             walk_on_windows: true,
             local_model_proxy: false,
             poll_secs: 5,

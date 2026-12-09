@@ -6,9 +6,9 @@ use crate::sprite::Sheet;
 #[cfg(test)]
 pub const TAGS: &[&str] = &["walk", "idle", "look", "sit_down", "sit", "yawn", "sleep", "dragged", "fall", "land"];
 
-const WALK_SPEED: f32 = 24.0; // art px per second
-const GRAVITY: f32 = 700.0; // art px per second^2
-const MAX_FALL: f32 = 450.0; // art px per second
+const WALK_SPEED: f32 = 48.0; // art px per second
+const GRAVITY: f32 = 1400.0; // art px per second^2
+const MAX_FALL: f32 = 900.0; // art px per second
 const SLEEPY_AFTER_SECS: u32 = 5 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

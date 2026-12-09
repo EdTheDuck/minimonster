@@ -222,8 +222,7 @@ fn main() {
 
     let sheet = Sheet::load(include_bytes!("../assets/imp.png"), include_str!("../assets/imp.json"))
         .expect("embedded sprite sheet is valid (checked by tests)");
-    let (idle, _) = sheet.tag("idle");
-    let tray = match Tray::new(sheet.rgba(idle), sheet.w, sheet.h, win32::autostart_enabled(), cfg.walk_on_windows, cfg.local_model_proxy) {
+    let tray = match Tray::new(win32::autostart_enabled(), cfg.walk_on_windows, cfg.local_model_proxy) {
         Ok(t) => t,
         Err(e) => return log(&format!("tray icon failed: {e}")),
     };

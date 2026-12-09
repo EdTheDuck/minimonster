@@ -5,399 +5,419 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 1.aseprite",
    "frame": {
-    "x": 32,
+    "x": 64,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 2.aseprite",
    "frame": {
-    "x": 64,
+    "x": 128,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 3.aseprite",
    "frame": {
-    "x": 96,
+    "x": 192,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 4.aseprite",
    "frame": {
-    "x": 128,
+    "x": 256,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 5.aseprite",
    "frame": {
-    "x": 160,
+    "x": 320,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 6.aseprite",
    "frame": {
-    "x": 192,
+    "x": 384,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 200
+   "duration": 400
   },
   {
    "filename": "imp 7.aseprite",
    "frame": {
-    "x": 224,
+    "x": 448,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 200
+   "duration": 350
   },
   {
    "filename": "imp 8.aseprite",
    "frame": {
-    "x": 256,
+    "x": 512,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 200
+   "duration": 350
   },
   {
    "filename": "imp 9.aseprite",
    "frame": {
-    "x": 288,
+    "x": 576,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 200
+   "duration": 400
   },
   {
    "filename": "imp 10.aseprite",
    "frame": {
-    "x": 320,
+    "x": 640,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 150
+   "duration": 120
   },
   {
    "filename": "imp 11.aseprite",
    "frame": {
-    "x": 352,
+    "x": 704,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 150
+   "duration": 400
   },
   {
    "filename": "imp 12.aseprite",
    "frame": {
-    "x": 384,
+    "x": 768,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 150
+   "duration": 400
   },
   {
    "filename": "imp 13.aseprite",
    "frame": {
-    "x": 416,
+    "x": 832,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 150
+   "duration": 300
   },
   {
    "filename": "imp 14.aseprite",
    "frame": {
-    "x": 448,
+    "x": 896,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
    "duration": 150
   },
   {
    "filename": "imp 15.aseprite",
    "frame": {
-    "x": 480,
+    "x": 960,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 150
+   "duration": 400
   },
   {
    "filename": "imp 16.aseprite",
    "frame": {
-    "x": 512,
+    "x": 1024,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 300
   },
   {
    "filename": "imp 17.aseprite",
    "frame": {
-    "x": 544,
+    "x": 1088,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 150
   },
   {
    "filename": "imp 18.aseprite",
    "frame": {
-    "x": 576,
+    "x": 1152,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 90
   },
   {
    "filename": "imp 19.aseprite",
    "frame": {
-    "x": 608,
+    "x": 1216,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 400
+   "duration": 90
   },
   {
    "filename": "imp 20.aseprite",
    "frame": {
-    "x": 640,
+    "x": 1280,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 400
+   "duration": 90
   },
   {
    "filename": "imp 21.aseprite",
    "frame": {
-    "x": 672,
+    "x": 1344,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 120
+   "duration": 600
   },
   {
    "filename": "imp 22.aseprite",
    "frame": {
-    "x": 704,
+    "x": 1408,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 120
+   "duration": 500
   },
   {
    "filename": "imp 23.aseprite",
    "frame": {
-    "x": 736,
+    "x": 1472,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
    "duration": 120
   },
   {
    "filename": "imp 24.aseprite",
    "frame": {
-    "x": 768,
+    "x": 1536,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 120
+   "duration": 140
   },
   {
    "filename": "imp 25.aseprite",
    "frame": {
-    "x": 800,
+    "x": 1600,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 120
+   "duration": 500
   },
   {
    "filename": "imp 26.aseprite",
    "frame": {
-    "x": 832,
+    "x": 1664,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 300
+   "duration": 140
   },
   {
    "filename": "imp 27.aseprite",
    "frame": {
-    "x": 864,
+    "x": 1728,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 300
+   "duration": 120
   },
   {
    "filename": "imp 28.aseprite",
    "frame": {
-    "x": 896,
+    "x": 1792,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 300
+   "duration": 450
   },
   {
    "filename": "imp 29.aseprite",
    "frame": {
-    "x": 928,
+    "x": 1856,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 300
+   "duration": 450
   },
   {
    "filename": "imp 30.aseprite",
    "frame": {
-    "x": 960,
+    "x": 1920,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 450
   },
   {
    "filename": "imp 31.aseprite",
    "frame": {
-    "x": 992,
+    "x": 1984,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 450
   },
   {
    "filename": "imp 32.aseprite",
    "frame": {
-    "x": 1024,
+    "x": 2048,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 33.aseprite",
    "frame": {
-    "x": 1056,
+    "x": 2112,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 34.aseprite",
    "frame": {
-    "x": 1088,
+    "x": 2176,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 35.aseprite",
    "frame": {
-    "x": 1120,
+    "x": 2240,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 100
+   "duration": 110
   },
   {
    "filename": "imp 36.aseprite",
    "frame": {
-    "x": 1152,
+    "x": 2304,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 80
+   "duration": 100
   },
   {
    "filename": "imp 37.aseprite",
    "frame": {
-    "x": 1184,
+    "x": 2368,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 80
+   "duration": 100
   },
   {
    "filename": "imp 38.aseprite",
    "frame": {
-    "x": 1216,
+    "x": 2432,
     "y": 0,
-    "w": 32,
-    "h": 32
+    "w": 64,
+    "h": 64
    },
-   "duration": 80
+   "duration": 90
+  },
+  {
+   "filename": "imp 39.aseprite",
+   "frame": {
+    "x": 2496,
+    "y": 0,
+    "w": 64,
+    "h": 64
+   },
+   "duration": 90
+  },
+  {
+   "filename": "imp 40.aseprite",
+   "frame": {
+    "x": 2560,
+    "y": 0,
+    "w": 64,
+    "h": 64
+   },
+   "duration": 90
   }
  ],
  "meta": {
-  "app": "placeholder_imp.py",
+  "app": "build_imp.py",
   "image": "imp.png",
   "format": "RGBA8888",
   "size": {
-   "w": 1248,
-   "h": 32
+   "w": 2624,
+   "h": 64
   },
   "frameTags": [
    {
@@ -409,55 +429,55 @@
    {
     "name": "idle",
     "from": 6,
-    "to": 9,
+    "to": 11,
     "direction": "forward"
    },
    {
     "name": "look",
-    "from": 10,
-    "to": 15,
+    "from": 12,
+    "to": 17,
     "direction": "forward"
    },
    {
     "name": "sit_down",
-    "from": 16,
-    "to": 18,
-    "direction": "forward"
-   },
-   {
-    "name": "sit",
-    "from": 19,
+    "from": 18,
     "to": 20,
     "direction": "forward"
    },
    {
-    "name": "yawn",
+    "name": "sit",
     "from": 21,
-    "to": 25,
+    "to": 22,
+    "direction": "forward"
+   },
+   {
+    "name": "yawn",
+    "from": 23,
+    "to": 27,
     "direction": "forward"
    },
    {
     "name": "sleep",
-    "from": 26,
-    "to": 29,
+    "from": 28,
+    "to": 31,
     "direction": "forward"
    },
    {
     "name": "dragged",
-    "from": 30,
-    "to": 33,
-    "direction": "forward"
-   },
-   {
-    "name": "fall",
-    "from": 34,
+    "from": 32,
     "to": 35,
     "direction": "forward"
    },
    {
-    "name": "land",
+    "name": "fall",
     "from": 36,
-    "to": 38,
+    "to": 37,
+    "direction": "forward"
+   },
+   {
+    "name": "land",
+    "from": 38,
+    "to": 40,
     "direction": "forward"
    }
   ]

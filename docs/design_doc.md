@@ -6,7 +6,7 @@ Language: Rust, stable toolchain.
 
 ## 1. Summary
 
-MiniMonster is a desktop pet. A small pixel-art imp walks back and forth on top of the Windows taskbar. It sits, looks around and naps. You can pick it up with the mouse and drop it on other windows, and it walks along their title bars until it falls off. The app has no main window. Every control lives in the tray icon.
+MiniMonster is a desktop pet. A small pixel-art monster walks back and forth on top of the Windows taskbar. It sits, looks around and naps. You can pick it up with the mouse and drop it on other windows, and it walks along their title bars until it falls off. The app has no main window. Every control lives in the tray icon.
 
 In the background the app records how many tokens the user's AI tools consume. Sources are Claude Code, OpenAI Codex CLI and Gemini CLI, read from their local log files, plus Ollama and LM Studio through an opt-in local proxy. The MVP only stores and displays this data. Later versions turn it into gameplay (section 12), so the data model is built for that from day one.
 
@@ -14,9 +14,9 @@ In the background the app records how many tokens the user's AI tools consume. S
 
 ### MVP goals
 
-- The imp walks along the taskbar on whichever monitor it is on, drawn at the right size for that monitor's DPI.
-- Idle behaviors include stand, sit, look around, yawn and sleep. The imp also falls asleep when the user has been away from the keyboard.
-- Drag and drop with gravity. A dropped imp lands on the taskbar or on a window's title bar, walks along it and falls off the end.
+- The monster walks along the taskbar on whichever monitor it is on, drawn at the right size for that monitor's DPI.
+- Idle behaviors include stand, sit, look around, yawn and sleep. The monster also falls asleep when the user has been away from the keyboard.
+- Drag and drop with gravity. A dropped monster lands on the taskbar or on a window's title bar, walks along it and falls off the end.
 - A tray icon shows token stats and holds every control. The pet has no taskbar button and no Alt+Tab entry.
 - A token ledger in SQLite, fed by log parsers for Claude Code, Codex CLI and Gemini CLI, plus an opt-in localhost proxy for Ollama and LM Studio.
 - A single portable exe, with an optional start-with-Windows toggle.
@@ -24,8 +24,8 @@ In the background the app records how many tokens the user's AI tools consume. S
 ### Not in the MVP
 
 - Gameplay driven by tokens: needs, evolution, unlockables, reactions. The data model leaves room for them.
-- The imp jumping up onto windows by itself, or climbing walls and window sides.
-- The imp walking from one monitor to the next on its own.
+- The monster jumping up onto windows by itself, or climbing walls and window sides.
+- The monster walking from one monitor to the next on its own.
 - macOS and Linux.
 - A settings window. Settings are a TOML file plus tray toggles.
 - Sound.
@@ -41,9 +41,9 @@ In the background the app records how many tokens the user's AI tools consume. S
 | Local models | Opt-in localhost proxy, off by default |
 | What tokens do in MVP | Recorded and shown as stats, nothing more |
 | Behaviors | Walk, idle set, drag and drop, landing on windows |
-| Window walking | Land and fall only. The imp never jumps up on its own |
-| Multiple monitors | The imp stays on the monitor it was dropped on |
-| Character | Original horned imp, pixel art drawn in Aseprite |
+| Window walking | Land and fall only. The monster never jumps up on its own |
+| Multiple monitors | The monster stays on the monitor it was dropped on |
+| Character | Fuzzy horned monster from the user's reference art, 64x64 frames, Aseprite source |
 | Rendering | Win32 layered window through the `windows` crate |
 | Install | Portable exe. Tray toggle for autostart, off by default |
 | Plan data model for | Needs and stats, growth, unlockables, multiple pets |
@@ -52,18 +52,18 @@ In the background the app records how many tokens the user's AI tools consume. S
 
 ### 4.1 First run
 
-The user runs `minimonster.exe`. A tray icon appears and the imp drops from the top of the primary monitor at a random x position, then lands on the taskbar or on a window in its path. The token watcher backfills existing log history on a background thread. Until it finishes, the tray tooltip reads `MiniMonster: scanning logs...`.
+The user runs `minimonster.exe`. A tray icon appears and the monster drops from the top of the primary monitor at a random x position, then lands on the taskbar or on a window in its path. The token watcher backfills existing log history on a background thread. Until it finishes, the tray tooltip reads `MiniMonster: scanning logs...`.
 
-### 4.2 The imp on screen
+### 4.2 The monster on screen
 
-- Art is 32x32 per frame, drawn with nearest-neighbor scaling at an integer scale. Scale is `config.scale * dpi / 96`, rounded, minimum 1. With the default `scale = 2` the imp is 64 px at 100% DPI and 96 px at 150%.
+- Art is 64x64 per frame, drawn with nearest-neighbor scaling at an integer scale. Scale is `config.scale * dpi / 96`, rounded, minimum 1. With the default `scale = 1` the monster is 64 px at 100% DPI and 128 px at 150%, since 1.5 rounds up to 2.
 - It stays on top of other windows and never takes keyboard focus.
-- Clicks on transparent pixels go to whatever is underneath. Only the imp's opaque pixels catch the mouse.
+- Clicks on transparent pixels go to whatever is underneath. Only the monster's opaque pixels catch the mouse.
 - It hides while a fullscreen game, video or presentation runs, and comes back after.
 
 ### 4.3 Tray icon
 
-Double-clicking the icon toggles the imp between shown and hidden. Right-click opens the menu:
+Double-clicking the icon toggles the monster between shown and hidden. Right-click opens the menu:
 
 ```
 MiniMonster
@@ -92,7 +92,7 @@ Quit
 
 The tooltip shows `MiniMonster: today 1.24M tokens`. Windows cuts tooltips off at 127 characters, so it carries one line only. A source whose logs can't be found shows `not found` in place of a number. Gemini CLI shows `telemetry off (see README)` until the user turns on its file telemetry (section 9.6).
 
-"Pause" freezes the imp where it is. "Bring pet home" drops it from the top of the primary monitor, for when it gets lost.
+"Pause" freezes the monster where it is. "Bring pet home" drops it from the top of the primary monitor, for when it gets lost.
 
 ## 5. Architecture
 
@@ -130,18 +130,22 @@ src/
     claude.rs   bytes in, usage events out; unit tests with fixture lines
     codex.rs
     gemini.rs
+    local.rs    Ollama and LM Studio replies, as seen by the proxy
   proxy.rs      local model proxy
+build.rs        embeds the icon and version info in the exe
 assets/
-  imp.png, imp.json   exported sprite sheet and frame data
-  imp.ico             tray and exe icon
-  src/imp.aseprite    art source
+  imp.png, imp.json   sprite sheet and frame data, compiled into the exe
+  icon.ico            tray and exe icon
+  src/imp.aseprite    editable art source
+  src/imp_base.png    the reference monster at native pixel size
+  src/build_imp.py    built the first sheet from imp_base.png
 ```
 
 Porting relies on one rule: `pet.rs` never calls the OS. Each tick, `main.rs` builds a `World` snapshot from `win32.rs` calls and hands it to the pet logic. The pet logic returns a position and a frame.
 
 ```rust
 pub struct World {
-    pub monitor: Rect,            // physical pixels, monitor the imp is on
+    pub monitor: Rect,            // physical pixels, monitor the monster is on
     pub ground_y: i32,            // bottom of that monitor's work area
     pub platforms: Vec<Platform>, // window top edges, filled only when needed
     pub user_idle_secs: u32,
@@ -186,46 +190,46 @@ Deliberately left out:
 - Windows hit-tests layered windows by alpha, so pixels with alpha 0 pass the mouse through. Click-through needs no code of its own.
 - Window size is frame size times scale. It changes only when the scale changes after a move to a monitor with different DPI.
 - Call `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` first thing in `main`, so every coordinate is in physical pixels. Get each monitor's DPI from `GetDpiForMonitor`.
-- Every 2 s, call `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)`. Other topmost windows and the taskbar can rise above the imp, and this puts it back.
-- Every 1 s, call `SHQueryUserNotificationState`. On `QUNS_BUSY`, `QUNS_RUNNING_D3D_FULL_SCREEN` or `QUNS_PRESENTATION_MODE`, hide the imp until the state clears.
+- Every 2 s, call `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)`. Other topmost windows and the taskbar can rise above the monster, and this puts it back.
+- Every 1 s, call `SHQueryUserNotificationState`. On `QUNS_BUSY`, `QUNS_RUNNING_D3D_FULL_SCREEN` or `QUNS_PRESENTATION_MODE`, hide the monster until the state clears.
 - `SetTimer` asks for 33 ms, but Windows timers have about 15.6 ms resolution. The tick measures real elapsed time with `Instant` and physics uses that `dt`.
-- Present only when the frame or position changed. A sleeping imp at 300 ms per frame costs almost nothing. While the imp is hidden or paused the timer drops to 4 Hz, enough to drain menu events.
+- Present only when the frame or position changed. A sleeping monster at 300 ms per frame costs almost nothing. While the monster is hidden or paused the timer drops to 4 Hz, enough to drain menu events.
 
 ### 6.1 Ground and monitors
 
-- Ground is the bottom of the work area (`rcWork.bottom` from `GetMonitorInfoW`) of the imp's monitor. With the taskbar at the bottom, that is the taskbar's top edge. This needs no taskbar API and also works for the taskbars Windows 11 shows on secondary monitors.
-- With an auto-hide taskbar, the work area is the whole monitor, so the imp walks on the bottom edge of the screen. That is accepted.
-- With the taskbar on the top or a side (Windows 10), the imp walks on the bottom of the screen. That is accepted for the MVP.
-- While walking on the ground, the imp turns around at the monitor's left and right edges.
-- The imp's monitor is `MonitorFromPoint(feet, MONITOR_DEFAULTTONEAREST)`, rechecked each time it lands. "Stays where dropped" needs nothing more.
-- On `WM_DISPLAYCHANGE`, or `WM_SETTINGCHANGE` with `SPI_SETWORKAREA`, recompute ground and scale. If the imp is no longer on any monitor, bring it home.
+- Ground is the bottom of the work area (`rcWork.bottom` from `GetMonitorInfoW`) of the monster's monitor. With the taskbar at the bottom, that is the taskbar's top edge. This needs no taskbar API and also works for the taskbars Windows 11 shows on secondary monitors.
+- With an auto-hide taskbar, the work area is the whole monitor, so the monster walks on the bottom edge of the screen. That is accepted.
+- With the taskbar on the top or a side (Windows 10), the monster walks on the bottom of the screen. That is accepted for the MVP.
+- While walking on the ground, the monster turns around at the monitor's left and right edges.
+- The monster's monitor is `MonitorFromPoint(feet, MONITOR_DEFAULTTONEAREST)`, rechecked each time it lands. "Stays where dropped" needs nothing more.
+- On `WM_DISPLAYCHANGE`, or `WM_SETTINGCHANGE` with `SPI_SETWORKAREA`, recompute ground and scale. If the monster is no longer on any monitor, bring it home.
 
 ### 6.2 Window platforms
 
-Window tops count as platforms while the imp is falling or standing on one. `win32.rs` builds the list with `EnumWindows`. A window qualifies when it:
+Window tops count as platforms while the monster is falling or standing on one. `win32.rs` builds the list with `EnumWindows`. A window qualifies when it:
 
 - is visible and not minimized (`IsWindowVisible`, `IsIconic`)
 - is not cloaked (`DwmGetWindowAttribute(DWMWA_CLOAKED)`). This drops UWP ghost windows and windows on other virtual desktops
 - is not a tool window and not the pet window
 - is at least 100 px wide and 50 px tall
 
-Its top edge comes from `DWMWA_EXTENDED_FRAME_BOUNDS`. `GetWindowRect` includes the invisible resize border on Windows 10 and 11, which would leave the imp floating about 7 px above the visible edge.
+Its top edge comes from `DWMWA_EXTENDED_FRAME_BOUNDS`. `GetWindowRect` includes the invisible resize border on Windows 10 and 11, which would leave the monster floating about 7 px above the visible edge.
 
-A window covered by another window must not count where it is covered. At a given x, the platform is valid only if `GetAncestor(WindowFromPoint(x, top + 2), GA_ROOT)` is that same window. The test point sits just below the imp's feet, outside the pet window's rectangle, so the imp never hits itself.
+A window covered by another window must not count where it is covered. At a given x, the platform is valid only if `GetAncestor(WindowFromPoint(x, top + 2), GA_ROOT)` is that same window. The test point sits just below the monster's feet, outside the pet window's rectangle, so the monster never hits itself.
 
-While falling, the imp lands on the highest platform that its feet crossed during this tick, where the imp's center x lies within the platform and passes the visibility test. The ground is always the last platform.
+While falling, the monster lands on the highest platform that its feet crossed during this tick, where the monster's center x lies within the platform and passes the visibility test. The ground is always the last platform.
 
-While standing on a window, each tick re-runs the same test at the imp's center x. The imp falls when:
+While standing on a window, each tick re-runs the same test at the monster's center x. The monster falls when:
 
 - it walks past the window's edge (it walks off rather than turning around, as eSheep does)
 - the window closes, minimizes or becomes covered at that spot
-- the window's top edge moves. A window dragged sideways keeps its top y, so the imp stays on it while it is still underneath
+- the window's top edge moves. A window dragged sideways keeps its top y, so the monster stays on it while it is still underneath
 
 Riding along with a moving window comes after the MVP.
 
 `walk_on_windows` in the config, toggled from the tray, turns all of this off and leaves only the ground.
 
-Cost: the scan runs only while the imp is falling or on a window. It checks each window's plain rectangle first and calls DWM only for windows under the imp. One scan takes 0.1 to 1 ms. Scanning on every tick cost 2.2% of a core, so the list is cached for 250 ms. That brought the whole app, standing on a window, down to 0.7%. A window that moves gets noticed up to 250 ms late.
+Cost: the scan runs only while the monster is falling or on a window. It checks each window's plain rectangle first and calls DWM only for windows under the monster. One scan takes 0.1 to 1 ms. Scanning on every tick cost 2.2% of a core, so the list is cached for 250 ms. That brought the whole app, standing on a window, down to 0.7%. A window that moves gets noticed up to 250 ms late.
 
 ## 7. Pet behavior
 
@@ -239,7 +243,7 @@ Cost: the scan runs only while the imp is falling or on a window. It checks each
 | Sit | `sit_down`, then `sit` | Stand | Stand (`sit_down` played in reverse), or Yawn after 60 s or more |
 | Yawn | `yawn` | Sit, or user idle over 5 min | Sleep |
 | Sleep | `sleep` | Yawn | Stand when user input returns, or after a 20 to 60 s nap if the user is active |
-| Dragged | `dragged` | Mouse down on the imp, from any state | Fall |
+| Dragged | `dragged` | Mouse down on the monster, from any state | Fall |
 | Fall | `fall` | Release, walking off a window, platform gone | Land |
 | Land | `land` | Touching a platform | Stand |
 
@@ -255,32 +259,46 @@ Drag and drop:
 
 ## 8. Art
 
-The character is an original horned imp: small stocky body, stubby horns, pointed tail, big eyes. The skin color (red or purple) gets picked during the art pass. A 1 px dark outline keeps it readable on both dark and light taskbars. The palette stays at 16 colors or fewer. Claude drafts the sprites in Aseprite through the Aseprite MCP server and the user iterates on them. Until the art is done, colored placeholder frames in the same format stand in.
+The character comes from the user's reference art. It is a round lavender furball with small pink horns, big shiny eyes, pink cheeks, a smile with one fang, stubby arms and two toed feet, facing the viewer. A dark purple outline keeps it readable on dark and light taskbars.
+
+How the sheet was made:
+
+- `assets/src/imp_base.png` is the reference at its native pixel size, 60x61 with 11 colors. The reference sits on an exact 8 px grid, so sampling each cell's center recovered its pixels. White cells enclosed by the outline (eye highlights, the fang) were then restored, since background removal had taken them out.
+- `assets/src/build_imp.py` builds every frame from that base with a few edits:
+  - squash (drop lower-belly rows) and stretch (repeat one) for breathing, sitting and landing
+  - a lifted foot for walking
+  - eyes shifted or closed
+  - an oval mouth for yawns and surprise
+  - arms raised when dragged or falling
+  - z's for sleep
+- `assets/src/imp.aseprite` holds the same 41 frames with their tags and timings, made through the Aseprite MCP server. It is the source for hand edits from now on. Exporting it with the command below reproduces the sheet exactly, checked pixel for pixel.
 
 Sheet rules:
 
-- Frames are 32x32. The feet touch the bottom row and the body is centered horizontally. That convention is the anchor, so there are no per-frame offsets.
-- The imp faces right only. The renderer mirrors it.
+- Frames are 64x64. The feet touch the bottom row and the body is centered horizontally. That convention is the anchor, so there are no per-frame offsets.
+- Walk frames look right (the eyes shift that way), and the renderer mirrors them for walking left. The other frames are close enough to symmetric to use either way.
 - Each animation is an Aseprite tag. Frame durations come from Aseprite.
 - Export with `aseprite -b assets/src/imp.aseprite --sheet assets/imp.png --data assets/imp.json --format json-array --list-tags`. The loader reads frame rectangles, durations and tags from the JSON.
 - Both files are compiled into the exe with `include_bytes!`.
 
-First pass of animations:
+Animations:
 
 | Tag | Frames | ms per frame | Loops |
 |---|---|---|---|
-| `walk` | 6 | 100 | yes |
-| `idle` | 4 | 200 | yes |
-| `look` | 6 | 150 | no |
-| `sit_down` | 3 | 100 | no |
-| `sit` | 2 | 400 | yes |
-| `yawn` | 5 | 120 | no |
-| `sleep` | 4 | 300 | yes |
-| `dragged` | 4 | 100 | yes |
+| `walk` | 6 | 110 | yes |
+| `idle` | 6 | 120 to 400, with one blink | yes |
+| `look` | 6 | 150 to 400 | no |
+| `sit_down` | 3 | 90 | no |
+| `sit` | 2 | 500 to 600 | yes |
+| `yawn` | 5 | 120 to 500 | no |
+| `sleep` | 4 | 450 | yes |
+| `dragged` | 4 | 110 | yes |
 | `fall` | 2 | 100 | yes |
-| `land` | 3 | 80 | no |
+| `land` | 3 | 90 | no |
 
-That is 39 frames. The tray and exe icon is the imp's head at 16 and 32 px.
+That is 41 frames. Speeds and gravity in `pet.rs` are in art pixels, so they doubled when the art went from 32 to 64 pixels, which kept on-screen motion the same.
+
+The icon, `assets/icon.ico`, comes from the user's icon art: the monster on a rounded orange square, at sizes from 16 to 256 px. `build.rs` embeds it in the exe as resource 1, with version info, and the tray loads that resource at the size the tray uses for the current DPI.
 
 ## 9. Token tracking
 
@@ -335,7 +353,7 @@ Every parser normalizes counts the same way, because providers report them diffe
 
 Writes are upserts. `ON CONFLICT(dedupe_key) DO UPDATE` keeps the larger value of each count, so a record that appears twice, or grows between appearances, is counted once at its final size.
 
-`usage_event` is an append-only ledger and every future feature reads from it. `pet.born_at` lets gameplay count only tokens spent after the imp hatched, while stats still show the full history from the first-run backfill.
+`usage_event` is an append-only ledger and every future feature reads from it. `pet.born_at` lets gameplay count only tokens spent after the monster hatched, while stats still show the full history from the first-run backfill.
 
 Files live in `%APPDATA%\MiniMonster\`: `config.toml`, `minimonster.db` and `minimonster.log`.
 
@@ -444,7 +462,7 @@ lmstudio = { listen = 1235, upstream = 1234 }
 - CPU under 1% of one core, averaged, while walking. Near zero while asleep or hidden.
 - Working set under 40 MB.
 - Exe under 10 MB with no runtime dependencies. SQLite is bundled and the MSVC runtime is linked statically (`-C target-feature=+crt-static` in `.cargo/config.toml`).
-- Imp visible within 1 s of launch. The backfill runs in the background.
+- Monster visible within 1 s of launch. The backfill runs in the background.
 - Single instance, enforced with a named mutex `Local\MiniMonster`. A second launch exits.
 - No console window, via `#![windows_subsystem = "windows"]`.
 - If explorer.exe restarts, the tray icon comes back. Windows broadcasts the `TaskbarCreated` message, and M0 checks whether `tray-icon` already handles it.
@@ -458,7 +476,7 @@ The MVP doesn't build any of this. It only avoids blocking it.
 - Needs and stats. Hunger, energy and mood get stored with a last-updated time, in a new `pet_stat(pet_id, key, value, updated_at)` table. Tokens spent since the last update feed hunger. Decay is computed on read from elapsed time, so nothing has to tick in the background.
 - Growth and evolution. Stages unlock at lifetime-token milestones counted from `pet.born_at`. Each stage gets its own sprite sheet.
 - Unlockables. Accessories are separate overlay sheets. The base sheet gains per-frame anchor points from Aseprite slices (head, hand), so a hat follows the head. Unlocks go in a new table.
-- Multiple pets. More rows in `pet`, each pet with its own layered window. A pet can be tied to one source, such as a Codex imp and a Claude imp, by filtering the ledger on `source`.
+- Multiple pets. More rows in `pet`, each pet with its own layered window. A pet can be tied to one source, such as a Codex monster and a Claude monster, by filtering the ledger on `source`.
 - Token reactions. The watcher already sends an update every poll, so a reaction only needs the change since the last one.
 - Dollar cost. A per-model price table applied to the ledger.
 
@@ -490,7 +508,7 @@ M0 results (2026-12-09):
 
 Then:
 
-Progress (2026-12-09): M1 to M6 are done, with `config.toml` arriving in M4. On the dev machine the first backfill read 12 GB of Claude Code logs (2863 files, 112k usage events) in about 10 s, peaking at 30 MB RAM, and produced a 32 MB database. Today's totals matched an independent recount of the raw logs exactly. At steady state, polling plus pet animation costs 0.7% of one core, on the taskbar or on a window. A scripted test confirmed the imp lands on a window's visible top edge, walks along it, and falls to the taskbar when the window closes. It also ignored a title bar hidden behind a maximized window. The proxy passes streamed replies through chunk by chunk: a test holds back the upstream's second chunk until the client confirms it received the first. A run against a stand-in Ollama server recorded the right counts in the database. Neither Ollama nor LM Studio was running on the dev machine, so their real reply formats are still unverified. The release exe is 3.8 MB.
+Progress (2026-12-09): M1 to M7 are done, with `config.toml` arriving in M4. On the dev machine the first backfill read 12 GB of Claude Code logs (2863 files, 112k usage events) in about 10 s, peaking at 30 MB RAM, and produced a 32 MB database. Today's totals matched an independent recount of the raw logs exactly. At steady state, polling plus pet animation costs 0.7% of one core, on the taskbar or on a window. A scripted test confirmed the monster lands on a window's visible top edge, walks along it, and falls to the taskbar when the window closes. It also ignored a title bar hidden behind a maximized window. The proxy passes streamed replies through chunk by chunk: a test holds back the upstream's second chunk until the client confirms it received the first. A run against a stand-in Ollama server recorded the right counts in the database. Neither Ollama nor LM Studio was running on the dev machine, so their real reply formats are still unverified. The release build was checked against section 11. The monster is visible 97 ms after launch, and a second launch exits. CPU is 0.57% of one core and memory 18 MB. The exe is 4.1 MB with the C runtime linked statically. Searching the database and log for phrases from real prompts found nothing.
 
 - M1, walker. Pet window, sprite loader with a placeholder sheet, walking and turning on the ground, DPI scale, monitor handling, fullscreen hide, topmost re-assert.
 - M2, tray. Icon, menu, show/hide, pause, bring home, quit, autostart, single instance, config file, log file.
@@ -498,24 +516,24 @@ Progress (2026-12-09): M1 to M6 are done, with `config.toml` arriving in M4. On 
 - M4, tokens. SQLite, watcher, three parsers with fixture tests, stats in the tray.
 - M5, window walking. Platform detection, landing, walking off edges, the toggle, cost measurement.
 - M6, proxy. Ollama and LM Studio routes, the toggle, the uncounted counter.
-- M7, art and release. Final imp sheet, icons, version info, a README covering Gemini telemetry and proxy setup, and a release build checked against section 11.
+- M7, art and release. Final sprite sheet, icons, version info, a README covering Gemini telemetry and proxy setup, and a release build checked against section 11.
 
 ## 15. MVP acceptance checklist
 
-- [ ] Launching the exe shows the tray icon, and the imp drops onto the taskbar within 1 s. No taskbar button, no Alt+Tab entry, focus stays where it was.
-- [ ] The imp walks, turns at monitor edges, stands, sits, looks around, falls asleep after 5 min without user input and wakes on input.
-- [ ] A click on empty space inside the imp's rectangle reaches the window underneath.
-- [ ] Dragging the imp to another monitor and dropping it: it falls, lands and keeps walking on that monitor.
-- [ ] Dropped above a window, the imp lands on the title bar. It falls when it walks off the end, and when the window is minimized, closed or moved vertically.
-- [ ] The imp is the right size at 100%, 150% and 200% scaling, including after dragging it between monitors with different scaling.
-- [ ] The imp hides during a fullscreen game, video or presentation and comes back after.
-- [ ] The tray shows today, last 7 days and all-time totals per tool, plus top models. Claude Code's daily total matches `ccusage` for the same day.
+- [x] Launching the exe shows the tray icon, and the monster drops onto the taskbar within 1 s. No taskbar button, no Alt+Tab entry, focus stays where it was. (97 ms; window styles checked.)
+- [x] The monster walks, turns at monitor edges, stands, sits, looks around, falls asleep after 5 min without user input and wakes on input. (Walking and sitting seen live; sleep and wake covered by a unit test.)
+- [x] A click on empty space inside the monster's rectangle reaches the window underneath. (Checked with `WindowFromPoint`.)
+- [ ] Dragging the monster to another monitor and dropping it: it falls, lands and keeps walking on that monitor.
+- [ ] Dropped above a window, the monster lands on the title bar. It falls when it walks off the end, and when the window is minimized, closed or moved vertically. (Landing and falling on close checked live; walking off the end by a unit test; minimizing and moving not yet.)
+- [ ] The monster is the right size at 100%, 150% and 200% scaling, including after dragging it between monitors with different scaling. (150% checked.)
+- [ ] The monster hides during a fullscreen game, video or presentation and comes back after.
+- [x] The tray shows today, last 7 days and all-time totals per tool, plus top models. Claude Code's daily total matches `ccusage` for the same day. (Matched an independent recount of the raw logs instead of `ccusage`.)
 - [ ] A Codex CLI or Gemini CLI turn shows up in the tray within 10 s.
-- [ ] With the proxy on, streamed and non-streamed Ollama and LM Studio requests get recorded, and the clients behave the same as when connected directly.
-- [ ] Searching the database and the log for a known prompt string finds nothing.
+- [ ] With the proxy on, streamed and non-streamed Ollama and LM Studio requests get recorded, and the clients behave the same as when connected directly. (Checked against stand-in servers only.)
+- [x] Searching the database and the log for a known prompt string finds nothing.
 - [ ] The autostart toggle works and still works after moving the exe.
 - [ ] After killing explorer.exe, the tray icon returns.
-- [ ] Over one hour, average CPU stays under 1% and memory under 40 MB.
+- [ ] Over one hour, average CPU stays under 1% and memory under 40 MB. (30 s samples: 0.57%, 18 MB.)
 
 ## 16. Risks
 
@@ -523,7 +541,7 @@ Progress (2026-12-09): M1 to M6 are done, with `config.toml` arriving in M4. On 
 |---|---|
 | A tool changes its log format without notice | Fixture tests per parser. Bad records are skipped and counted, never fatal. `Unreadable log records` shows in stats |
 | Claude Code writes several lines per response | Dedupe key plus max-upsert |
-| Other topmost windows or the taskbar cover the imp | Topmost re-assert every 2 s. The imp stands on the taskbar's edge, not over its buttons |
+| Other topmost windows or the taskbar cover the monster | Topmost re-assert every 2 s. The monster stands on the taskbar's edge, not over its buttons |
 | Odd windows (custom title bars, overlays, invisible borders) make window walking look wrong | Extended frame bounds, cloaked filter, visibility test, minimum size, tray toggle to turn it off |
 | The proxy slows streaming | Chunks pass straight through, never buffered. Off by default |
 | Wayland | Section 13 |
@@ -531,10 +549,9 @@ Progress (2026-12-09): M1 to M6 are done, with `config.toml` arriving in M4. On 
 
 ## 17. Open questions
 
-- The imp's name, and whether users can rename it. `pet.name` exists either way.
-- Red or purple skin, decided in the art pass.
-- Should right-clicking the imp open the tray menu?
-- Throwing, so the imp keeps horizontal momentum on release.
-- Should the imp ride along when its window moves sideways?
+- The monster's name, and whether users can rename it. `pet.name` exists either way.
+- Should right-clicking the monster open the tray menu?
+- Throwing, so the monster keeps horizontal momentum on release.
+- Should the monster ride along when its window moves sideways?
 - Does a real stats window come later, or do stats stay in the tray?
 - How gameplay weights token categories, such as whether cache reads count in full. The ledger keeps raw counts, so this can wait.

@@ -93,17 +93,6 @@ impl Sheet {
         self.frames[frame].duration_ms
     }
 
-    /// Straight (non-premultiplied) RGBA of one frame, for the tray icon.
-    pub fn rgba(&self, frame: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.frames[frame].pixels.len() * 4);
-        for &p in &self.frames[frame].pixels {
-            let a = p >> 24;
-            let un = |c: u32| if a == 0 { 0 } else { ((c * 255 + a / 2) / a).min(255) as u8 };
-            out.extend([un(p >> 16 & 0xff), un(p >> 8 & 0xff), un(p & 0xff), a as u8]);
-        }
-        out
-    }
-
     /// Nearest-neighbor scale, optional horizontal mirror, into `out` (resized to fit).
     pub fn render(&self, frame: usize, scale: u32, flip: bool, out: &mut Vec<u32>) {
         let (sw, sh) = (self.w * scale, self.h * scale);
@@ -139,14 +128,14 @@ mod tests {
     #[test]
     fn embedded_sheet_loads_with_every_tag_the_pet_uses() {
         let s = Sheet::load(include_bytes!("../assets/imp.png"), include_str!("../assets/imp.json")).unwrap();
-        assert_eq!((s.w, s.h), (32, 32));
+        assert_eq!((s.w, s.h), (64, 64));
         for t in crate::pet::TAGS {
             assert!(s.tags.contains_key(*t), "missing tag {t}");
         }
         let mut out = Vec::new();
         s.render(0, 2, true, &mut out);
-        assert_eq!(out.len(), 64 * 64);
+        assert_eq!(out.len(), 128 * 128);
         // feet convention: some opaque pixel on the bottom row of the walk frame
-        assert!(out[63 * 64..].iter().any(|p| p >> 24 == 255));
+        assert!(out[127 * 128..].iter().any(|p| p >> 24 == 255));
     }
 }

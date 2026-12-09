@@ -43,7 +43,7 @@ pub struct Tray {
 const MODELS_AT: usize = 6;
 
 impl Tray {
-    pub fn new(rgba: Vec<u8>, w: u32, h: u32, autostart_on: bool, walk_on_windows_on: bool, proxy_on: bool) -> Result<Tray, String> {
+    pub fn new(autostart_on: bool, walk_on_windows_on: bool, proxy_on: bool) -> Result<Tray, String> {
         let info = |text: &str| MenuItem::new(text, false, None);
         let sep = PredefinedMenuItem::separator;
 
@@ -82,7 +82,8 @@ impl Tray {
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .with_tooltip("MiniMonster: scanning logs...")
-            .with_icon(Icon::from_rgba(rgba, w, h).map_err(|e| e.to_string())?)
+            // Resource 1 is the app icon build.rs embeds; no size means the tray's own size for this DPI.
+            .with_icon(Icon::from_resource(1, None).map_err(|e| e.to_string())?)
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Tray {
