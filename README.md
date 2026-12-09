@@ -12,9 +12,10 @@ The design and plans are in [docs/design_doc.md](docs/design_doc.md).
 
 Needs Windows 10 or 11.
 
+Double-click `build.bat`, or run it from a terminal. It builds `target\release\minimonster.exe`, which you then run. Quit MiniMonster from the tray before rebuilding, since a running copy locks the exe. The same build by hand:
+
 ```
 cargo build --release
-target\release\minimonster.exe
 ```
 
 The build needs Rust (stable) and the Windows SDK, which comes with the Visual Studio C++ build tools. The SDK's `rc.exe` embeds the icon. The exe is portable: copy it anywhere and run it. Starting it a second time does nothing, since only one copy runs at a time.
