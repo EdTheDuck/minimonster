@@ -1,14 +1,14 @@
 //! Background thread: polls the AI tools' log files and feeds the ledger.
 
 use crate::db::{self, Stats};
-use crate::parsers::{claude, codex, gemini};
+use crate::parsers::{UsageEvent, claude, codex, gemini};
 use rusqlite::Connection;
 use std::collections::HashSet;
 use std::error::Error;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 pub struct SourceInfo {
@@ -49,11 +49,12 @@ enum Kind {
     Gemini,
 }
 
-pub fn spawn(db_path: PathBuf, roots: Roots, poll: Duration, tx: Sender<Report>) {
+/// `proxied` carries events from the local model proxy; they are written on each poll.
+pub fn spawn(db_path: PathBuf, roots: Roots, poll: Duration, tx: Sender<Report>, proxied: Receiver<UsageEvent>) {
     std::thread::Builder::new()
         .name("watcher".into())
         .spawn(move || {
-            if let Err(e) = run(&db_path, &roots, poll, &tx) {
+            if let Err(e) = run(&db_path, &roots, poll, &tx, &proxied) {
                 crate::log(&format!("token watcher stopped: {e}"));
                 let _ = tx.send(Report { failed: true, ..Default::default() });
             }
@@ -61,7 +62,7 @@ pub fn spawn(db_path: PathBuf, roots: Roots, poll: Duration, tx: Sender<Report>)
         .expect("spawn watcher thread");
 }
 
-fn run(db_path: &Path, roots: &Roots, poll: Duration, tx: &Sender<Report>) -> rusqlite::Result<()> {
+fn run(db_path: &Path, roots: &Roots, poll: Duration, tx: &Sender<Report>, proxied: &Receiver<UsageEvent>) -> rusqlite::Result<()> {
     let mut conn = db::open(db_path)?;
     let mut cursors = db::load_cursors(&conn)?;
     let mut parse_errors = 0;
@@ -89,6 +90,13 @@ fn run(db_path: &Path, roots: &Roots, poll: Duration, tx: &Sender<Report>) -> ru
         let show_progress = pending > 64 << 20;
         let (mut done, mut progress_at) = (0, Instant::now());
         let mut changed = false;
+
+        let t = conn.transaction()?;
+        for e in proxied.try_iter() {
+            db::upsert(&t, &e)?;
+            changed = true;
+        }
+        t.commit()?;
 
         for (kind, path, len) in files {
             let start = start_of(&cursors, &path, len);

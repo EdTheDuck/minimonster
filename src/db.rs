@@ -186,13 +186,16 @@ mod tests {
         upsert(&c, &event("a", &now, 50)).unwrap(); // same response seen again, grown
         upsert(&c, &event("a", &now, 20)).unwrap(); // duplicate with smaller count
         upsert(&c, &event("old", "2020-01-01T00:00:00Z", 1)).unwrap();
+        let mut proxied = event("px", "", 0); // proxy events carry no time: stamped now
+        proxied.source = "ollama";
+        upsert(&c, &proxied).unwrap();
 
         let s = stats(&c).unwrap();
-        assert_eq!(s.today, Totals { input: 10, output: 50, cache_read: 100, cache_write: 0 });
-        assert_eq!(s.week.total(), 160);
-        assert_eq!(s.all.total(), 160 + 111);
-        assert_eq!(s.today_by_source, vec![("claude_code".to_string(), 160)]);
-        assert_eq!(s.top_models, vec![("m1".to_string(), 160)]);
+        assert_eq!(s.today, Totals { input: 20, output: 50, cache_read: 200, cache_write: 0 });
+        assert_eq!(s.week.total(), 270);
+        assert_eq!(s.all.total(), 270 + 111);
+        assert_eq!(s.today_by_source, vec![("claude_code".to_string(), 160), ("ollama".to_string(), 110)]);
+        assert_eq!(s.top_models, vec![("m1".to_string(), 270)]);
     }
 
     #[test]

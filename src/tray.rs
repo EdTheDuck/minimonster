@@ -1,5 +1,6 @@
 //! Tray icon and menu.
 
+use crate::db::Stats;
 use crate::watcher::{Report, SOURCES};
 use tray_icon::menu::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -10,6 +11,7 @@ pub enum Action {
     Home,
     ToggleAutostart,
     ToggleWalkOnWindows,
+    ToggleProxy,
     OpenDataFolder,
     Quit,
 }
@@ -18,6 +20,7 @@ pub struct Tray {
     icon: TrayIcon,
     today: MenuItem,
     sources: Vec<MenuItem>,
+    local: MenuItem,
     stats: Submenu,
     week: MenuItem,
     all: MenuItem,
@@ -25,11 +28,13 @@ pub struct Tray {
     models: Vec<MenuItem>,
     model_rows: Vec<(String, i64)>,
     errors: MenuItem,
+    uncounted: MenuItem,
     show: MenuItem,
     pause: MenuItem,
     home: MenuItem,
     autostart: CheckMenuItem,
     walk_on_windows: CheckMenuItem,
+    proxy: CheckMenuItem,
     data: MenuItem,
     quit: MenuItem,
 }
@@ -38,7 +43,7 @@ pub struct Tray {
 const MODELS_AT: usize = 6;
 
 impl Tray {
-    pub fn new(rgba: Vec<u8>, w: u32, h: u32, autostart_on: bool, walk_on_windows_on: bool) -> Result<Tray, String> {
+    pub fn new(rgba: Vec<u8>, w: u32, h: u32, autostart_on: bool, walk_on_windows_on: bool, proxy_on: bool) -> Result<Tray, String> {
         let info = |text: &str| MenuItem::new(text, false, None);
         let sep = PredefinedMenuItem::separator;
 
@@ -48,10 +53,12 @@ impl Tray {
         let all = info("All time: ...");
         let breakdown = info("Today: ...");
         let errors = info("Unreadable log records: 0");
+        let uncounted = info("Local model replies without counts: 0");
+        let local = info("    Local models: proxy off");
         let stats = Submenu::with_items(
             "Stats",
             true,
-            &[&week, &all, &sep(), &breakdown, &sep(), &info("Top models, last 7 days:"), &sep(), &errors],
+            &[&week, &all, &sep(), &breakdown, &sep(), &info("Top models, last 7 days:"), &sep(), &errors, &uncounted],
         )
         .map_err(|e| e.to_string())?;
 
@@ -59,14 +66,16 @@ impl Tray {
         let pause = MenuItem::new("Pause", true, None);
         let home = MenuItem::new("Bring pet home", true, None);
         let walk_on_windows = CheckMenuItem::new("Walk on windows", true, walk_on_windows_on, None);
+        let proxy = CheckMenuItem::new("Local model proxy", true, proxy_on, None);
         let autostart = CheckMenuItem::new("Start with Windows", true, autostart_on, None);
         let data = MenuItem::new("Open data folder", true, None);
         let quit = MenuItem::new("Quit", true, None);
 
         let mut items: Vec<&dyn IsMenuItem> = vec![&today];
         items.extend(sources.iter().map(|s| s as &dyn IsMenuItem));
+        items.push(&local);
         let (s1, s2, s3) = (sep(), sep(), sep());
-        items.extend([&stats as &dyn IsMenuItem, &s1, &show, &pause, &home, &s2, &walk_on_windows, &autostart, &data, &s3, &quit]);
+        items.extend([&stats as &dyn IsMenuItem, &s1, &show, &pause, &home, &s2, &walk_on_windows, &proxy, &autostart, &data, &s3, &quit]);
         let menu = Menu::with_items(&items).map_err(|e| e.to_string())?;
 
         let icon = TrayIconBuilder::new()
@@ -80,6 +89,7 @@ impl Tray {
             icon,
             today,
             sources,
+            local,
             stats,
             week,
             all,
@@ -87,11 +97,13 @@ impl Tray {
             models: Vec::new(),
             model_rows: Vec::new(),
             errors,
+            uncounted,
             show,
             pause,
             home,
             autostart,
             walk_on_windows,
+            proxy,
             data,
             quit,
         })
@@ -116,6 +128,8 @@ impl Tray {
                 Action::ToggleAutostart
             } else if id == self.walk_on_windows.id() {
                 Action::ToggleWalkOnWindows
+            } else if id == self.proxy.id() {
+                Action::ToggleProxy
             } else if id == self.data.id() {
                 Action::OpenDataFolder
             } else if id == self.quit.id() {
@@ -128,11 +142,12 @@ impl Tray {
         out
     }
 
-    pub fn set_labels(&self, visible: bool, paused: bool, autostart: bool, walk_on_windows: bool) {
+    pub fn set_labels(&self, visible: bool, paused: bool, autostart: bool, walk_on_windows: bool, proxy: bool) {
         self.show.set_text(if visible { "Hide pet" } else { "Show pet" });
         self.pause.set_text(if paused { "Resume" } else { "Pause" });
         self.autostart.set_checked(autostart);
         self.walk_on_windows.set_checked(walk_on_windows);
+        self.proxy.set_checked(proxy);
     }
 
     pub fn set_report(&mut self, r: &Report) {
@@ -176,6 +191,27 @@ impl Tray {
             }
             self.model_rows = s.top_models.clone();
         }
+    }
+}
+
+impl Tray {
+    /// The local models line: today's proxied tokens, or why there are none.
+    pub fn set_local(&self, stats: &Stats, proxy_on: bool, error: Option<&str>) {
+        let today: i64 = stats
+            .today_by_source
+            .iter()
+            .filter(|(s, _)| s == "ollama" || s == "lmstudio")
+            .map(|x| x.1)
+            .sum();
+        let value = match (error, proxy_on) {
+            (Some(e), _) => format!("proxy off, {e}"),
+            (None, true) => fmt_tokens(today),
+            (None, false) if today > 0 => format!("{} (proxy off)", fmt_tokens(today)),
+            (None, false) => "proxy off".to_string(),
+        };
+        self.local.set_text(format!("    Local models: {value}"));
+        let n = crate::proxy::UNCOUNTED.load(std::sync::atomic::Ordering::Relaxed);
+        self.uncounted.set_text(format!("Local model replies without counts: {n}"));
     }
 }
 

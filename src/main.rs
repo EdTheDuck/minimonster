@@ -4,6 +4,7 @@ mod config;
 mod db;
 mod parsers;
 mod pet;
+mod proxy;
 mod sprite;
 mod tray;
 mod watcher;
@@ -13,7 +14,7 @@ use pet::{Pet, World};
 use sprite::Sheet;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tray::{Action, Tray};
 use win32::{Event, PetWindow};
@@ -41,6 +42,12 @@ struct App {
     // between is noticed up to 250 ms late. Scan per tick if that ever shows.
     platforms: (Instant, Vec<pet::Platform>),
     reports: Receiver<watcher::Report>,
+    stats: db::Stats,
+    proxy_wanted: bool,
+    proxy: Option<proxy::Proxy>,
+    proxy_error: Option<String>,
+    proxy_routes: Vec<proxy::Route>,
+    proxied: Sender<parsers::UsageEvent>,
     buf: Vec<u32>,
     last_drawn: Option<(usize, i32, i32, u32, bool)>,
     last_tick: Instant,
@@ -89,6 +96,11 @@ impl App {
                     self.paused = false;
                 }
                 Action::ToggleAutostart => win32::set_autostart(!win32::autostart_enabled()),
+                Action::ToggleProxy => {
+                    self.proxy_wanted = !self.proxy_wanted;
+                    config::save_value(&data_dir().join("config.toml"), "local_model_proxy", &self.proxy_wanted.to_string());
+                    self.apply_proxy();
+                }
                 Action::ToggleWalkOnWindows => {
                     self.walk_on_windows = !self.walk_on_windows;
                     config::save_value(&data_dir().join("config.toml"), "walk_on_windows", &self.walk_on_windows.to_string());
@@ -96,11 +108,15 @@ impl App {
                 Action::OpenDataFolder => win32::open_folder(&data_dir()),
                 Action::Quit => return win32::quit(),
             }
-            self.tray.set_labels(!self.user_hidden, self.paused, win32::autostart_enabled(), self.walk_on_windows);
+            self.tray.set_labels(!self.user_hidden, self.paused, win32::autostart_enabled(), self.walk_on_windows, self.proxy_wanted);
             self.last_drawn = None;
         }
         if let Some(r) = self.reports.try_iter().last() {
             self.tray.set_report(&r);
+            if r.progress.is_none() && !r.failed {
+                self.stats = r.stats;
+                self.tray.set_local(&self.stats, self.proxy.is_some(), self.proxy_error.as_deref());
+            }
         }
 
         self.since_fullscreen_check += dt;
@@ -146,6 +162,26 @@ impl App {
         self.win.set_visible(true);
     }
 
+    /// Starts or stops the proxy to match `proxy_wanted`.
+    fn apply_proxy(&mut self) {
+        self.proxy_error = None;
+        if !self.proxy_wanted {
+            self.proxy = None;
+        } else if self.proxy.is_none() {
+            match proxy::start(&self.proxy_routes, self.proxied.clone()) {
+                Ok(p) => {
+                    log(&format!("local model proxy listening on 127.0.0.1 ports {:?}", p.ports));
+                    self.proxy = Some(p);
+                }
+                Err(e) => {
+                    log(&format!("local model proxy: {e}"));
+                    self.proxy_error = Some(e.to_string());
+                }
+            }
+        }
+        self.tray.set_local(&self.stats, self.proxy.is_some(), self.proxy_error.as_deref());
+    }
+
     fn draw(&mut self, force: bool) {
         let m = win32::monitor_at(self.pet.x as i32, self.pet.y as i32 - 1);
         let scale = scale_for(self.scale, m.dpi);
@@ -181,12 +217,13 @@ fn main() {
     win32::fix_autostart_path();
     let cfg = config::load(&data_dir().join("config.toml"));
     let (tx, reports) = channel();
-    watcher::spawn(data_dir().join("minimonster.db"), cfg.roots(), Duration::from_secs(cfg.poll_secs.max(1)), tx);
+    let (proxied, proxied_rx) = channel();
+    watcher::spawn(data_dir().join("minimonster.db"), cfg.roots(), Duration::from_secs(cfg.poll_secs.max(1)), tx, proxied_rx);
 
     let sheet = Sheet::load(include_bytes!("../assets/imp.png"), include_str!("../assets/imp.json"))
         .expect("embedded sprite sheet is valid (checked by tests)");
     let (idle, _) = sheet.tag("idle");
-    let tray = match Tray::new(sheet.rgba(idle), sheet.w, sheet.h, win32::autostart_enabled(), cfg.walk_on_windows) {
+    let tray = match Tray::new(sheet.rgba(idle), sheet.w, sheet.h, win32::autostart_enabled(), cfg.walk_on_windows, cfg.local_model_proxy) {
         Ok(t) => t,
         Err(e) => return log(&format!("tray icon failed: {e}")),
     };
@@ -210,6 +247,12 @@ fn main() {
         walk_on_windows: cfg.walk_on_windows,
         platforms: (Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or_else(Instant::now), Vec::new()),
         reports,
+        stats: db::Stats::default(),
+        proxy_wanted: cfg.local_model_proxy,
+        proxy: None,
+        proxy_error: None,
+        proxy_routes: cfg.proxy_routes(),
+        proxied,
         buf: Vec::new(),
         last_drawn: None,
         last_tick: Instant::now(),
@@ -219,6 +262,7 @@ fn main() {
         fullscreen: false,
         paused: false,
     };
+    app.apply_proxy();
     app.draw(true);
     app.win.set_visible(true);
     log("started");

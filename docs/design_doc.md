@@ -108,10 +108,10 @@ watcher thread
   every 5 s: scan log files, parse new bytes, upsert SQLite, recompute stats, send if changed
 
 proxy thread (only when enabled)
-  tokio current-thread runtime, one hyper listener per route, upsert SQLite
+  tokio current-thread runtime, one hyper listener per route, usage events sent to the watcher
 ```
 
-The watcher and the proxy each hold their own SQLite connection. The database runs in WAL mode with a 5 s busy timeout, which handles two writers at this volume. The main thread never opens the database. It shows whatever stats the watcher last sent. Proxy writes reach the tray at the next poll.
+Only the watcher writes to SQLite. The proxy sends its usage events to the watcher over a channel, and the watcher saves them on its next poll, so they reach the tray within one poll interval. WAL mode lets other programs read the database while the app runs. The main thread never opens the database. It shows whatever stats the watcher last sent.
 
 ### 5.1 Source layout
 
@@ -408,10 +408,10 @@ Ports are set in config. The user points clients at the proxy port, for example 
   - Ollama native (`/api/generate`, `/api/chat`): NDJSON when streamed. The final object with `"done": true` carries `model`, `prompt_eval_count` and `eval_count`.
   - OpenAI-compatible (`/v1/chat/completions`, `/v1/completions`, both servers): `model`, `usage.prompt_tokens` and `usage.completion_tokens`. An SSE stream carries usage only if the client sent `stream_options.include_usage`.
   - LM Studio's native REST API (`/api/v0/...`): its usage fields get confirmed in M0.
-- A response with no counts adds to an `uncounted requests` number in stats. The proxy never guesses, and it never modifies requests, so it does not inject `include_usage`.
+- A response with no counts adds to the `Local model replies without counts` number in stats. The proxy never guesses, and it never modifies requests, so it does not inject `include_usage`.
 - `dedupe_key = "px:" + route + ":" + process_start_ms + ":" + counter`.
 - Listeners bind to `127.0.0.1` only, never `0.0.0.0`. The proxy does not log headers or bodies.
-- If a port is taken, the tray shows `Local model proxy: port 11435 in use` and the proxy stays off.
+- If a port is taken, the tray shows `Local models: proxy off, port 11435 in use` and the proxy stays off.
 
 ## 10. Configuration
 
@@ -420,6 +420,7 @@ Ports are set in config. The user points clients at the proxy port, for example 
 ```toml
 scale = 2              # art pixels to screen pixels at 100% DPI
 walk_on_windows = true
+local_model_proxy = false
 poll_secs = 5
 
 # Extra log locations, scanned on top of the defaults
@@ -428,13 +429,13 @@ claude_code = []
 codex = []
 gemini_telemetry = ""  # empty means %USERPROFILE%\.gemini\telemetry.log
 
+# Ports for the local model proxy
 [proxy]
-enabled = false
-ollama   = { listen = 11435, upstream = 11434 }
-lmstudio = { listen = 1235,  upstream = 1234 }
+ollama = { listen = 11435, upstream = 11434 }
+lmstudio = { listen = 1235, upstream = 1234 }
 ```
 
-- The tray toggles write `walk_on_windows` and `proxy.enabled` back to the file.
+- The tray toggles write `walk_on_windows` and `local_model_proxy` back to the file. Both are top-level keys, so saving one rewrites a single line and keeps the user's comments.
 - Autostart lives only in the registry, at `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `MiniMonster` = quoted exe path. The tray checkmark reads the registry. At startup, if the value exists but points at another path, the app rewrites it, so moving the portable exe doesn't break autostart.
 - If the config file fails to parse, the app logs the error and runs on defaults. It never overwrites the user's broken file.
 
@@ -489,7 +490,7 @@ M0 results (2026-12-09):
 
 Then:
 
-Progress (2026-12-09): M1 to M5 are done, with `config.toml` arriving in M4. On the dev machine the first backfill read 12 GB of Claude Code logs (2863 files, 112k usage events) in about 10 s, peaking at 30 MB RAM, and produced a 32 MB database. Today's totals matched an independent recount of the raw logs exactly. At steady state, polling plus pet animation costs 0.7% of one core, on the taskbar or on a window. A scripted test confirmed the imp lands on a window's visible top edge, walks along it, and falls to the taskbar when the window closes. It also ignored a title bar hidden behind a maximized window.
+Progress (2026-12-09): M1 to M6 are done, with `config.toml` arriving in M4. On the dev machine the first backfill read 12 GB of Claude Code logs (2863 files, 112k usage events) in about 10 s, peaking at 30 MB RAM, and produced a 32 MB database. Today's totals matched an independent recount of the raw logs exactly. At steady state, polling plus pet animation costs 0.7% of one core, on the taskbar or on a window. A scripted test confirmed the imp lands on a window's visible top edge, walks along it, and falls to the taskbar when the window closes. It also ignored a title bar hidden behind a maximized window. The proxy passes streamed replies through chunk by chunk: a test holds back the upstream's second chunk until the client confirms it received the first. A run against a stand-in Ollama server recorded the right counts in the database. Neither Ollama nor LM Studio was running on the dev machine, so their real reply formats are still unverified. The release exe is 3.8 MB.
 
 - M1, walker. Pet window, sprite loader with a placeholder sheet, walking and turning on the ground, DPI scale, monitor handling, fullscreen hide, topmost re-assert.
 - M2, tray. Icon, menu, show/hide, pause, bring home, quit, autostart, single instance, config file, log file.

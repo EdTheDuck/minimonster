@@ -4,6 +4,7 @@
 pub mod claude;
 pub mod codex;
 pub mod gemini;
+pub mod local;
 
 /// Counts are normalized across providers: `input` is uncached input only,
 /// `output` includes reasoning, and `reasoning` repeats that part for display.

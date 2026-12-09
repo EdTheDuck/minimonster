@@ -11,6 +11,9 @@ scale = 2
 # Let the pet land on window title bars and walk along them.
 walk_on_windows = true
 
+# Count Ollama and LM Studio tokens through a proxy on this machine (see README).
+local_model_proxy = false
+
 # Seconds between scans of the AI tools' log files.
 poll_secs = 5
 
@@ -19,6 +22,12 @@ poll_secs = 5
 claude_code = []        # folders holding Claude Code *.jsonl session files
 codex = []              # folders holding Codex CLI rollout-*.jsonl files
 gemini_telemetry = ""   # empty means %USERPROFILE%\.gemini\telemetry.log
+
+# Ports for the local model proxy. Point your clients at `listen`;
+# `upstream` is where the real server runs.
+[proxy]
+ollama = { listen = 11435, upstream = 11434 }
+lmstudio = { listen = 1235, upstream = 1234 }
 "#;
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -26,8 +35,32 @@ gemini_telemetry = ""   # empty means %USERPROFILE%\.gemini\telemetry.log
 pub struct Config {
     pub scale: u32,
     pub walk_on_windows: bool,
+    pub local_model_proxy: bool,
     pub poll_secs: u64,
     pub paths: Paths,
+    pub proxy: ProxyPorts,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ProxyPorts {
+    pub ollama: Ports,
+    pub lmstudio: Ports,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub struct Ports {
+    pub listen: u16,
+    pub upstream: u16,
+}
+
+impl Default for ProxyPorts {
+    fn default() -> Self {
+        ProxyPorts {
+            ollama: Ports { listen: 11435, upstream: 11434 },
+            lmstudio: Ports { listen: 1235, upstream: 1234 },
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -40,7 +73,14 @@ pub struct Paths {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { scale: 2, walk_on_windows: true, poll_secs: 5, paths: Paths::default() }
+        Config {
+            scale: 2,
+            walk_on_windows: true,
+            local_model_proxy: false,
+            poll_secs: 5,
+            paths: Paths::default(),
+            proxy: ProxyPorts::default(),
+        }
     }
 }
 
@@ -79,6 +119,14 @@ pub fn save_value(path: &Path, key: &str, value: &str) {
 }
 
 impl Config {
+    pub fn proxy_routes(&self) -> Vec<crate::proxy::Route> {
+        let p = &self.proxy;
+        vec![
+            crate::proxy::Route { source: "ollama", listen: p.ollama.listen, upstream: p.ollama.upstream },
+            crate::proxy::Route { source: "lmstudio", listen: p.lmstudio.listen, upstream: p.lmstudio.upstream },
+        ]
+    }
+
     pub fn roots(&self) -> crate::watcher::Roots {
         let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
         let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
