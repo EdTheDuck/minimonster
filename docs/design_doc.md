@@ -44,7 +44,7 @@ In the background the app records how many tokens the user's AI tools consume. S
 | Behaviors | Walk, idle set, drag and drop, landing on windows |
 | Window walking | Land and fall only. The monster never jumps up on its own |
 | Multiple monitors | The monster stays on the monitor it was dropped on |
-| Character | Fuzzy horned monster from the user's reference art, 64x64 frames, Aseprite source |
+| Character | Fuzzy horned monster from the user's six-pose reference art, 64x64 frames, Aseprite source |
 | Rendering | Win32 layered window through the `windows` crate |
 | Install | Portable exe. Tray toggle for autostart, off by default |
 | Plan data model for | Needs and stats, growth, unlockables, multiple pets |
@@ -138,8 +138,8 @@ assets/
   imp.png, imp.json   sprite sheet and frame data, compiled into the exe
   icon.ico            tray and exe icon
   src/imp.aseprite    editable art source
-  src/imp_base.png    the reference monster at native pixel size
-  src/build_imp.py    built the first sheet from imp_base.png
+  src/imp_poses.png   the six reference poses at native pixel size
+  src/build_imp.py    built the sheet from imp_poses.png
 ```
 
 Porting relies on one rule: `pet.rs` never calls the OS. Each tick, `main.rs` builds a `World` snapshot from `win32.rs` calls and hands it to the pet logic. The pet logic returns a position and a frame.
@@ -302,14 +302,21 @@ Drawing: the label is a 5x7 pixel font with only the glyphs it needs (`l`, `v`, 
 
 ## 8. Art
 
-The character comes from the user's reference art. It is a round lavender furball with small pink horns, big shiny eyes, pink cheeks, a smile with one fang, stubby arms and two toed feet, facing the viewer. A dark purple outline keeps it readable on dark and light taskbars.
+The character comes from the user's reference art, a sheet of six poses: front, side facing left, side facing right, back, sitting, and curled up asleep. It is a round lavender furball with small pink horns, big shiny eyes, pink cheeks, a smile with one fang, stubby arms, two toed feet and a short tail. A dark purple outline keeps it readable on dark and light taskbars.
 
 How the sheet was made:
 
-- `assets/src/imp_base.png` is the reference at its native pixel size, 60x61 with 11 colors. The reference sits on an exact 8 px grid, so sampling each cell's center recovered its pixels. White cells enclosed by the outline (eye highlights, the fang) were then restored, since background removal had taken them out.
-- `assets/src/build_imp.py` builds every frame from that base with a few edits:
+- `assets/src/imp_poses.png` holds the six poses at native pixel size, about 60x62 each, sharing one palette of 10 colors plus white. The reference had been resampled after drawing, so its art pixels sit on a 3.56 px pitch rather than a whole number. The extraction:
+  - found that pitch with an FFT of the edge positions
+  - found each pose's grid offset from where its edges line up
+  - sampled the center of every cell
+  - snapped all six poses to the shared palette
+  - restored white cells enclosed by the outline (eye highlights, the fang)
+  - stripped the grayish JPEG halo from the silhouette edges
+  - dropped the printed "z z" from the sleeping pose, since the game animates its own
+- `assets/src/build_imp.py` builds every frame from those poses with a few edits:
   - squash (drop lower-belly rows) and stretch (repeat one) for breathing, sitting and landing
-  - a lifted foot for walking
+  - two feet stepping in the side view (the visible foot plus a shaded copy behind it) and a wagging tail, for walking
   - eyes shifted or closed
   - an oval mouth for yawns and surprise
   - arms raised when dragged or falling
@@ -319,7 +326,7 @@ How the sheet was made:
 Sheet rules:
 
 - Frames are 64x64. The feet touch the bottom row and the body is centered horizontally. That convention is the anchor, so there are no per-frame offsets.
-- Walk frames look right (the eyes shift that way), and the renderer mirrors them for walking left. The other frames are close enough to symmetric to use either way.
+- Walk frames use the side pose facing right, and the renderer mirrors them for walking left. The look animation turns all the way around (front, left side, back, right side, front), so a mirrored copy just spins the other way.
 - Each animation is an Aseprite tag. Frame durations come from Aseprite.
 - Export with `aseprite -b assets/src/imp.aseprite --sheet assets/imp.png --data assets/imp.json --format json-array --list-tags`. The loader reads frame rectangles, durations and tags from the JSON.
 - Both files are compiled into the exe with `include_bytes!`.
@@ -330,11 +337,11 @@ Animations:
 |---|---|---|---|
 | `walk` | 6 | 110 | yes |
 | `idle` | 6 | 120 to 400, with one blink | yes |
-| `look` | 6 | 150 to 400 | no |
+| `look` | 6 | 120 to 500, a full turn | no |
 | `sit_down` | 3 | 90 | no |
-| `sit` | 2 | 500 to 600 | yes |
+| `sit` | 2 | 500 to 600, sitting pose | yes |
 | `yawn` | 5 | 120 to 500 | no |
-| `sleep` | 4 | 450 | yes |
+| `sleep` | 4 | 450, curled-up pose | yes |
 | `dragged` | 4 | 110 | yes |
 | `fall` | 2 | 100 | yes |
 | `land` | 3 | 90 | no |

@@ -128,7 +128,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 400
+   "duration": 250
   },
   {
    "filename": "imp 13.aseprite",
@@ -138,7 +138,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 300
+   "duration": 500
   },
   {
    "filename": "imp 14.aseprite",
@@ -148,7 +148,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 150
+   "duration": 350
   },
   {
    "filename": "imp 15.aseprite",
@@ -158,7 +158,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 400
+   "duration": 500
   },
   {
    "filename": "imp 16.aseprite",
@@ -168,7 +168,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 300
+   "duration": 200
   },
   {
    "filename": "imp 17.aseprite",
@@ -178,7 +178,7 @@
     "w": 64,
     "h": 64
    },
-   "duration": 150
+   "duration": 120
   },
   {
    "filename": "imp 18.aseprite",

@@ -104,7 +104,7 @@ The monster is a 64x64 sprite sheet in `assets/imp.png`, with frame timings and 
   ```
 
   Keep every frame 64x64 with the feet on the bottom row, and keep the tag names: `walk`, `idle`, `look`, `sit_down`, `sit`, `yawn`, `sleep`, `dragged`, `fall`, `land`. Walk frames face right; the game mirrors them.
-- `assets/src/build_imp.py` made the first version of the sheet from `assets/src/imp_base.png`. Running it again overwrites `imp.png` and `imp.json`, so don't run it after editing in Aseprite.
+- `assets/src/build_imp.py` made the sheet from the six poses in `assets/src/imp_poses.png` (front, both sides, back, sitting, sleeping). Running it again overwrites `imp.png` and `imp.json`, so don't run it after editing in Aseprite.
 - `assets/icon.ico` is the tray and exe icon.
 
 ## Development

@@ -1,8 +1,9 @@
-"""Builds the imp sprite sheet from the base sprite.
+"""Builds the monster sprite sheet from its six reference poses.
 
-imp_base.png is the monster at its native pixel size, taken from the reference art.
-Every animation frame is that base with a few edits: squash or stretch of the lower
-body, feet lifted, eyes moved or closed, mouth opened, arms raised, z's added.
+imp_poses.png holds the poses at native pixel size, one per 64x64 cell, feet on the
+bottom row: front, side facing left, side facing right, back, sitting, sleeping.
+Each animation frame is one pose with a few edits: squash or stretch of the lower
+body, feet stepping, tail wag, eyes closed, mouth opened, arms raised, z's added.
 
 Writes assets/imp.png (64x64 frames in one row) and assets/imp.json in Aseprite's
 json-array format, which the game loads. Needs Pillow and numpy.
@@ -14,85 +15,113 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FRAME = 64
-OFF_X, OFF_Y = 2, 3  # base placement: feet land on the frame's bottom row
-
-base = np.asarray(Image.open(os.path.join(HERE, "imp_base.png")).convert("RGBA"))
-H, W = base.shape[:2]
 CLEAR = np.zeros(4, np.uint8)
+
 
 def color(rgb):
     return np.array([*rgb, 255], np.uint8)
 
-# Palette roles, read off the base sprite.
-OUTLINE = color((72, 47, 102))
-DARK = color((108, 72, 145))
-FUR = color((221, 179, 240))
-TONGUE = color((241, 182, 225))
+
+DARKEST = color((71, 40, 105))     # eyes, z outline
+DARK = color((108, 66, 143))       # outline
+FUR = color((224, 180, 245))       # main fur
+TONGUE = color((220, 147, 211))
 WHITE = color((255, 255, 255))
+
+
+def load_poses():
+    sheet = np.asarray(Image.open(os.path.join(HERE, "imp_poses.png")).convert("RGBA"))
+    names = ["front", "side_left", "side_right", "back", "sit", "sleep"]
+    poses = {}
+    for i, n in enumerate(names):
+        cell = sheet[:, i * FRAME:(i + 1) * FRAME]
+        ys, xs = np.where(cell[..., 3] > 0)
+        poses[n] = cell[ys.min():, xs.min():xs.max() + 1].copy()  # bottom stays the feet row
+    return poses
+
+
+POSES = load_poses()
+PALETTE = np.unique(np.concatenate([p[p[..., 3] > 0] for p in POSES.values()]), axis=0)
+
 
 def is_color(img, c):
     return (img == c).all(axis=-1)
 
-def box_of(mask):
-    ys, xs = np.where(mask)
-    return ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
 
-# Part regions. Eyes and mouth are found from the darkest color in the face.
-dark = is_color(base, OUTLINE)
-face = np.zeros_like(dark); face[15:28, 10:50] = True
-eye_l = box_of(dark & face & (np.arange(W) < W // 2)[None, :])
-eye_r = box_of(dark & face & (np.arange(W) >= W // 2)[None, :])
-mouth_area = np.zeros_like(dark); mouth_area[28:34, 20:40] = True
-mouth = box_of(dark & mouth_area)
+def eye_boxes(img):
+    """Boxes around the darkest blobs in the upper half: the eyes."""
+    dark = is_color(img, DARKEST)
+    dark[img.shape[0] // 2:] = False
+    cols = np.where(dark.any(axis=0))[0]
+    groups, start = [], cols[0]
+    for a, b in zip(cols, cols[1:]):
+        if b - a > 3:
+            groups.append((start, a)); start = b
+    groups.append((start, cols[-1]))
+    boxes = []
+    for x0, x1 in groups:
+        ys = np.where(dark[:, x0:x1 + 1].any(axis=1))[0]
+        boxes.append((ys.min() - 1, ys.max() + 2, x0 - 1, x1 + 2))
+    return boxes
 
-def pad(b, n):
-    y0, y1, x0, x1 = b
-    return max(y0 - n, 0), min(y1 + n, H), max(x0 - n, 0), min(x1 + n, W)
 
-EYES = [pad(eye_l, 1), pad(eye_r, 1)]
-MOUTH = (mouth[0] - 1, mouth[1] + 2, mouth[2] - 1, mouth[3] + 2)
-ARMS = [(35, 47, 0, 8), (35, 47, W - 8, W)]
-FEET = [(56, H, 13, 27), (56, H, 33, 48)]
-SQUASH_ROWS = (47, 51)  # lower belly rows that squash removes, below the arms
+# Regions, in each pose's own coordinates (row0, row1, col0, col1), read off the poses.
+FRONT_ARMS = [(35, 48, 0, 8), (33, 48, 51, 59)]
+SIDE_FOOT = (55, 61, 18, 39)
+SIDE_TAIL = (43, 53, 0, 11)
+
+
+def mouth_box(img):
+    eyes = eye_boxes(img)
+    y = max(b[1] for b in eyes)
+    return (y + 1, y + 7, min(b[3] for b in eyes) - 1, max(b[2] for b in eyes) + 1)
 
 
 def clear_features(img, box):
-    """Paint fur over the dark, white and shading pixels of a facial feature."""
+    """Paint fur over a facial feature (anything that isn't fur or empty)."""
     y0, y1, x0, x1 = box
     part = img[y0:y1, x0:x1]
     keep = is_color(part, FUR) | (part[..., 3] == 0)
     part[~keep] = FUR
 
 
-def shift_box(img, box, dx, dy, fill):
+def shift_box(img, box, dx, dy, fill=CLEAR, recolor=None):
     y0, y1, x0, x1 = box
     part = img[y0:y1, x0:x1].copy()
     img[y0:y1, x0:x1] = fill
-    for y in range(y1 - y0):
-        for x in range(x1 - x0):
-            ty, tx = y0 + y + dy, x0 + x + dx
-            if part[y, x, 3] and 0 <= ty < img.shape[0] and 0 <= tx < img.shape[1]:
-                img[ty, tx] = part[y, x]
+    paste(img, part, x0 + dx, y0 + dy, recolor)
 
 
-def look(img, dx):
-    for box in EYES:
-        shift_box(img, box, dx, 0, FUR)
+def paste(img, part, x, y, recolor=None):
+    for py in range(part.shape[0]):
+        for px in range(part.shape[1]):
+            c = part[py, px]
+            ty, tx = y + py, x + px
+            if c[3] and 0 <= ty < img.shape[0] and 0 <= tx < img.shape[1]:
+                img[ty, tx] = recolor(c) if recolor else c
+
+
+def shade(c):
+    """The palette color nearest to 85% brightness: for the far foot."""
+    target = c[:3].astype(float) * 0.85
+    return PALETTE[np.argmin(((PALETTE[:, :3] - target) ** 2).sum(1))]
 
 
 def close_eyes(img):
-    for box in EYES:
+    for box in eye_boxes(img):
         clear_features(img, box)
         y0, y1, x0, x1 = box
         cy, cx = (y0 + y1) // 2, (x0 + x1) // 2
-        for x in range(cx - 3, cx + 4):
-            img[cy + (0 if abs(x - cx) == 3 else 1), x] = OUTLINE  # a closed, content curve
+        half = max((x1 - x0) // 2 - 1, 2)
+        for x in range(cx - half, cx + half + 1):
+            img[cy + (0 if abs(x - cx) == half else 1), x] = DARKEST  # a closed, content curve
 
 
 def open_mouth(img, size):
     """An oval mouth, size 1 to 3, centered where the smile was."""
-    clear_features(img, MOUTH)
-    cy, cx = (mouth[0] + mouth[1]) / 2, (mouth[2] + mouth[3]) / 2
+    box = mouth_box(img)
+    clear_features(img, box)
+    cy, cx = (box[0] + box[1]) / 2, (box[2] + box[3]) / 2
     rx, ry = 2.0 + 0.8 * (size - 1), 1.5 + 0.8 * (size - 1)
     for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
         for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
@@ -100,49 +129,59 @@ def open_mouth(img, size):
             if d <= 1:
                 img[y, x] = TONGUE if (y > cy and d < 0.5 and size > 1) else DARK
             elif d <= 1.6:
-                img[y, x] = OUTLINE
+                img[y, x] = DARKEST
 
 
-def raise_arm(img, side, rows):
-    shift_box(img, ARMS[side], 0, -rows, CLEAR)
+def raise_arms(img, left, right):
+    shift_box(img, FRONT_ARMS[0], 0, -left)
+    shift_box(img, FRONT_ARMS[1], 0, -right)
 
 
-def lift_foot(img, side, rows):
-    shift_box(img, FEET[side], 0, -rows, CLEAR)
+def step(img, front_dx, front_lift, back_dx, back_lift):
+    """Side view: the visible foot plus a shaded copy behind it, at stride offsets."""
+    y0, y1, x0, x1 = SIDE_FOOT
+    foot = img[y0:y1, x0:x1].copy()
+    img[y0:y1, x0:x1] = CLEAR
+    paste(img, foot, x0 + back_dx, y0 - back_lift, shade)
+    paste(img, foot, x0 + front_dx, y0 - front_lift)
 
 
-def squash(img, rows):
-    """Remove lower-belly rows; everything above moves down."""
-    y0 = SQUASH_ROWS[0]
-    keep = list(range(0, y0)) + list(range(y0 + rows, img.shape[0]))
+def wag(img, dy):
+    shift_box(img, SIDE_TAIL, 0, dy)
+
+
+def squash(img, rows, at):
+    """Remove `rows` body rows at `at`; everything above moves down."""
+    keep = list(range(0, at)) + list(range(at + rows, img.shape[0]))
     out = np.zeros_like(img)
     out[img.shape[0] - len(keep):] = img[keep]
     return out
 
 
-def stretch(img, rows):
-    """Repeat a lower-belly row; everything above moves up. Adds `rows` to the height."""
-    y0 = SQUASH_ROWS[0]
-    return np.concatenate([img[:y0], np.repeat(img[y0:y0 + 1], rows, 0), img[y0:]])
+def stretch(img, rows, at):
+    """Repeat body row `at`; everything above moves up. Adds `rows` to the height."""
+    return np.concatenate([img[:at], np.repeat(img[at:at + 1], rows, 0), img[at:]])
 
 
-Z = ["####", "..#.", ".#..", "####"]
-
-
-def frame(edit=None, squash_rows=0, stretch_rows=0, zs=()):
-    img = base.copy()
+def frame(pose, edit=None, squash_rows=0, stretch_rows=0, zs=()):
+    img = POSES[pose].copy()
+    at = int(img.shape[0] * 0.78)  # lower belly, below the arms
     if edit:
         edit(img)
     if squash_rows:
-        img = squash(img, squash_rows)
+        img = squash(img, squash_rows, at)
     if stretch_rows:
-        img = stretch(img, stretch_rows)
+        img = stretch(img, stretch_rows, at)
     canvas = np.zeros((FRAME, FRAME, 4), np.uint8)
-    bottom = OFF_Y + H  # feet stay on the frame's bottom row; stretch grows upward
-    canvas[bottom - img.shape[0]:bottom, OFF_X:OFF_X + W] = img
+    h, w = img.shape[:2]
+    x0 = (FRAME - w) // 2
+    canvas[FRAME - h:, x0:x0 + w] = img[max(h - FRAME, 0):]  # feet on the bottom row
     for zx, zy in zs:
         draw_z(canvas, zx, zy)
     return canvas
+
+
+Z = ["####", "..#.", ".#..", "####"]
 
 
 def draw_z(canvas, zx, zy):
@@ -152,7 +191,7 @@ def draw_z(canvas, zx, zy):
             for oy in (-1, 0, 1):
                 tx, ty = x + ox, y + oy
                 if 0 <= tx < FRAME and 0 <= ty < FRAME and canvas[ty, tx, 3] == 0:
-                    canvas[ty, tx] = OUTLINE
+                    canvas[ty, tx] = DARKEST
     for x, y in pts:
         canvas[y, x] = WHITE
 
@@ -164,61 +203,66 @@ def combo(*fns):
     return run
 
 
-right = lambda img: look(img, 2)  # walk art faces right; the game mirrors it
+def walking(front_dx, front_lift, back_dx, back_lift, tail):
+    return combo(lambda i: step(i, front_dx, front_lift, back_dx, back_lift), lambda i: wag(i, tail))
+
+
 SIT = 4
+mouth = lambda size: (lambda i: open_mouth(i, size))
+arms = lambda l, r: (lambda i: raise_arms(i, l, r))
 
 ANIMS = [
-    # name, [(frame, ms)]
+    # name, [(frame, ms)]. Walk frames face right; the game mirrors them.
     ("walk", [
-        (frame(right), 110),
-        (frame(combo(right, lambda i: lift_foot(i, 1, 3)), stretch_rows=1), 110),
-        (frame(combo(right, lambda i: lift_foot(i, 1, 1))), 110),
-        (frame(right), 110),
-        (frame(combo(right, lambda i: lift_foot(i, 0, 3)), stretch_rows=1), 110),
-        (frame(combo(right, lambda i: lift_foot(i, 0, 1))), 110),
+        (frame("side_right", walking(2, 0, -4, 0, 0)), 110),
+        (frame("side_right", walking(0, 0, -2, 2, -1), stretch_rows=1), 110),
+        (frame("side_right", walking(-2, 0, 0, 1, 0)), 110),
+        (frame("side_right", walking(-4, 0, 2, 0, 1)), 110),
+        (frame("side_right", walking(-2, 2, 0, 0, 0), stretch_rows=1), 110),
+        (frame("side_right", walking(0, 1, -2, 0, -1)), 110),
     ]),
     ("idle", [
-        (frame(), 400),
-        (frame(stretch_rows=1), 350),
-        (frame(stretch_rows=1), 350),
-        (frame(), 400),
-        (frame(close_eyes), 120),
-        (frame(), 400),
+        (frame("front"), 400),
+        (frame("front", stretch_rows=1), 350),
+        (frame("front", stretch_rows=1), 350),
+        (frame("front"), 400),
+        (frame("front", close_eyes), 120),
+        (frame("front"), 400),
     ]),
-    ("look", [
-        (frame(lambda i: look(i, -2)), 400),
-        (frame(lambda i: look(i, -2)), 300),
-        (frame(), 150),
-        (frame(lambda i: look(i, 2)), 400),
-        (frame(lambda i: look(i, 2)), 300),
-        (frame(), 150),
+    ("look", [  # turns all the way around
+        (frame("front"), 250),
+        (frame("side_left"), 500),
+        (frame("back"), 350),
+        (frame("side_right"), 500),
+        (frame("front"), 200),
+        (frame("front", close_eyes), 120),
     ]),
-    ("sit_down", [(frame(squash_rows=2), 90), (frame(squash_rows=3), 90), (frame(squash_rows=SIT), 90)]),
-    ("sit", [(frame(squash_rows=SIT), 600), (frame(squash_rows=SIT - 1), 500)]),
+    ("sit_down", [(frame("front", squash_rows=2), 90), (frame("front", squash_rows=4), 90), (frame("sit"), 90)]),
+    ("sit", [(frame("sit"), 600), (frame("sit", stretch_rows=1), 500)]),
     ("yawn", [
-        (frame(lambda i: open_mouth(i, 1), squash_rows=SIT), 120),
-        (frame(combo(close_eyes, lambda i: open_mouth(i, 2)), squash_rows=SIT), 140),
-        (frame(combo(close_eyes, lambda i: open_mouth(i, 3)), squash_rows=SIT - 1), 500),
-        (frame(combo(close_eyes, lambda i: open_mouth(i, 2)), squash_rows=SIT), 140),
-        (frame(lambda i: open_mouth(i, 1), squash_rows=SIT), 120),
+        (frame("sit", mouth(1)), 120),
+        (frame("sit", combo(close_eyes, mouth(2))), 140),
+        (frame("sit", combo(close_eyes, mouth(3)), stretch_rows=1), 500),
+        (frame("sit", combo(close_eyes, mouth(2))), 140),
+        (frame("sit", mouth(1)), 120),
     ]),
     ("sleep", [
-        (frame(close_eyes, squash_rows=SIT, zs=[(54, 12)]), 450),
-        (frame(close_eyes, squash_rows=SIT, zs=[(56, 7)]), 450),
-        (frame(close_eyes, squash_rows=SIT - 1, zs=[(58, 2), (54, 12)]), 450),
-        (frame(close_eyes, squash_rows=SIT - 1, zs=[(56, 7)]), 450),
+        (frame("sleep", zs=[(22, 18)]), 450),
+        (frame("sleep", stretch_rows=1, zs=[(25, 12)]), 450),
+        (frame("sleep", stretch_rows=1, zs=[(28, 6), (22, 18)]), 450),
+        (frame("sleep", zs=[(25, 12)]), 450),
     ]),
     ("dragged", [
-        (frame(combo(lambda i: open_mouth(i, 1), lambda i: raise_arm(i, 0, 6), lambda i: raise_arm(i, 1, 2)), stretch_rows=2), 110),
-        (frame(combo(lambda i: open_mouth(i, 1), lambda i: raise_arm(i, 0, 4), lambda i: raise_arm(i, 1, 4)), stretch_rows=3), 110),
-        (frame(combo(lambda i: open_mouth(i, 1), lambda i: raise_arm(i, 0, 2), lambda i: raise_arm(i, 1, 6)), stretch_rows=2), 110),
-        (frame(combo(lambda i: open_mouth(i, 1), lambda i: raise_arm(i, 0, 4), lambda i: raise_arm(i, 1, 4)), stretch_rows=3), 110),
+        (frame("front", combo(mouth(1), arms(6, 2)), stretch_rows=2), 110),
+        (frame("front", combo(mouth(1), arms(4, 4)), stretch_rows=2), 110),
+        (frame("front", combo(mouth(1), arms(2, 6)), stretch_rows=2), 110),
+        (frame("front", combo(mouth(1), arms(4, 4)), stretch_rows=2), 110),
     ]),
     ("fall", [
-        (frame(combo(lambda i: open_mouth(i, 2), lambda i: raise_arm(i, 0, 6), lambda i: raise_arm(i, 1, 6)), stretch_rows=3), 100),
-        (frame(combo(lambda i: open_mouth(i, 2), lambda i: raise_arm(i, 0, 7), lambda i: raise_arm(i, 1, 7)), stretch_rows=3), 100),
+        (frame("front", combo(mouth(2), arms(6, 6)), stretch_rows=2), 100),
+        (frame("front", combo(mouth(2), arms(7, 7)), stretch_rows=2), 100),
     ]),
-    ("land", [(frame(close_eyes, squash_rows=6), 90), (frame(squash_rows=3), 90), (frame(squash_rows=1), 90)]),
+    ("land", [(frame("front", close_eyes, squash_rows=5), 90), (frame("front", squash_rows=3), 90), (frame("front", squash_rows=1), 90)]),
 ]
 
 
@@ -242,7 +286,9 @@ def main():
     }
     with open(os.path.join(out, "imp.json"), "w") as f:
         json.dump(meta, f, indent=1)
-    print(f"{len(frames)} frames, {len(tags)} tags, eyes {EYES}, mouth {MOUTH}")
+    print(f"{len(frames)} frames, {len(tags)} tags")
+    for n in ("front", "sit"):
+        print(n, "eyes", [tuple(int(v) for v in b) for b in eye_boxes(POSES[n])], "mouth", tuple(int(v) for v in mouth_box(POSES[n])))
 
 
 if __name__ == "__main__":
